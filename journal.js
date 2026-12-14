@@ -80,8 +80,27 @@ const journal=(()=>{
   if(!Array.isArray(data)||!data.every(valid)||new Set(data.map(r=>r.id)).size!==data.length)throw Error('记录格式有误或日期超前')
   return data
  }
- function read(){return checked(JSON.parse(localStorage.getItem(key)??'[]'))}
- function write(data){localStorage.setItem(key,JSON.stringify(checked(data)))}
+ function guest(){return checked(JSON.parse(localStorage.getItem(key)??'[]'))}
+ function read(){return accounts.signed?checked(accounts.user?.records):guest()}
+ async function write(data){
+  checked(data)
+  if(accounts.signed)return accounts.save(data)
+  localStorage.setItem(key,JSON.stringify(data))
+ }
+ async function migrate(){
+  const who=accounts.user
+  if(!who)return
+  const local=guest()
+  const byId=new Map(who.records.map(r=>[r.id,r]))
+  const additions=local.filter(r=>!byId.has(r.id))
+  const conflicts=local.filter(r=>byId.has(r.id)&&JSON.stringify(byId.get(r.id))!==JSON.stringify(r))
+  if(!confirm('确认将 '+additions.length+' 条访客打卡移入 '+who.name+'？已同步的记录将从访客模式移除。请确认这些记录都属于你。'+(conflicts.length?'有 '+conflicts.length+' 条同编号但内容不同的记录会保留在本机。':'')))return
+  if(additions.length)await write([...additions,...who.records])
+  if(JSON.stringify(guest())===JSON.stringify(local))localStorage.setItem(key,JSON.stringify(conflicts))
+  if(additions.length)anchor=additions.map(r=>r.date).sort().pop()
+  refresh()
+  toast('已移入 '+additions.length+' 条打卡')
+ }
  const btn=(op,label,cls='')=>`<button type="button" class="${cls}" data-op="${op}">${label}</button>`
  const plus='<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
  function barsHtml(bars){
@@ -107,13 +126,17 @@ const journal=(()=>{
   </section>`
  }
  function view(){
+  if(accounts.signed&&!accounts.user)return '<h1>攀岩打卡</h1>'+accounts.status(0)
   let all
   try{all=read()}catch{
    return '<h1>攀岩打卡</h1><p>无法读取本地打卡数据。请检查浏览器存储权限和设备日期，原记录未被修改。</p>'
   }
   report=aggregate(all,anchor,kind)
   const r=report,now=today()
+  let localCount=0
+  if(accounts.user){try{localCount=guest().length}catch{}}
   return `<div class="jflex logHead"><h1>攀岩打卡</h1>${btn('new',plus+'记一次','btn hot')}</div>
+  ${accounts.status(localCount)}
   <div class="jflex periodHead"><div class="tabs">${periods.map((p,i)=>`<button data-op="period" data-index="${i}" aria-pressed="${i===kind}">${p}报</button>`).join('')}</div>
    <div class="dateNav">
    <button aria-label="上一${periods[kind]}" data-op="prev" ${r.from<='1900-01-01'?'disabled':''}>${icon('prev')}</button>
@@ -133,7 +156,7 @@ const journal=(()=>{
   ${all.length?btn('all','查看全部记录','btn dark'):btn('new','开始打卡','btn dark')}</section>`}
   ${all.length?`<section id="entries"><div class="jflex"><h2>打卡记录</h2><select aria-label="记录范围" id="scope"><option value="period">报告期内（${r.list.length}）</option><option value="all">全部记录（${all.length}）</option></select></div>
   <div class="entries">${r.list.map(historyEntry).join('')||'<p>此期间暂无记录。</p>'}</div></section>`:''}
-  <aside class="backups"><b>我的打卡数据</b><p>仅保存在当前浏览器。清除网站数据或更换设备前请导出备份。导入只添加新记录，已有记录不会被覆盖。</p>
+  <aside class="backups"><b>我的打卡数据</b><p>${accounts.user?'已登录账号的打卡保存在云端，可在其他设备登录后查看。':'访客打卡仅保存在当前浏览器。清除网站数据或更换设备前请导出备份。'}导入只添加新记录，已有记录不会被覆盖。</p>
   ${all.length?btn('export','导出备份'):''}${btn('import','导入备份')}<input id="backupFile" type="file" accept=".json,application/json" hidden></aside>`
  }
  const choices=(items,value)=>items.map(s=>`<option ${s===value?'selected':''}>${s}</option>`).join('')
@@ -181,12 +204,14 @@ const journal=(()=>{
  function leave(){
   exitForm()
   preview.close()
+  preview.replaceChildren()
+  report=null
  }
  function refresh(){
   if(!q('.journal'))return
   q('.journal').innerHTML=view()
  }
- function saveSession(form){
+ async function saveSession(form){
   const value=(node,k)=>node.querySelector('[name="'+k+'"]').value.trim()
   const get=k=>value(form,k)
   const item={
@@ -202,17 +227,22 @@ const journal=(()=>{
   try{
    const latest=read()
    if(original&&JSON.stringify(latest.find(r=>r.id===item.id))!==JSON.stringify(original))return fail('这条记录已在其他页面更改，请关闭并刷新后再编辑。')
-   write([item,...latest.filter(r=>r.id!==item.id)])
-  }catch{return fail('保存失败，请检查浏览器存储权限和剩余空间。')}
+   await write([item,...latest.filter(r=>r.id!==item.id)])
+  }catch(e){return fail(accounts.signed?e.message:'保存失败，请检查浏览器存储权限和剩余空间。')}
   anchor=item.date
   exitForm()
   refresh()
   window.scrollTo(0,0)
   toast('打卡已保存，报告已更新')
  }
- editor.addEventListener('submit',e=>{
+ editor.addEventListener('submit',async e=>{
   e.preventDefault()
-  saveSession(e.target)
+  const submit=e.target.querySelector('[type=submit]')
+  if(submit.disabled)return
+  submit.disabled=true
+  submit.textContent='保存中…'
+  try{await saveSession(e.target)}
+  finally{submit.disabled=false;submit.textContent='保存打卡'}
  })
  editor.addEventListener('change',e=>{
   if(e.target.name!=='style')return
@@ -231,6 +261,7 @@ const journal=(()=>{
  }
  async function restore(file){
   if(!file)return
+  const owner=accounts.user?.name
   let backup
   try{
    backup=JSON.parse(await file.text())
@@ -238,15 +269,16 @@ const journal=(()=>{
    checked(backup.records)
   }catch{return alert('备份无法识别，请选择本站导出的 JSON 文件，并检查日期。')}
   try{
+   if(accounts.user?.name!==owner)return
    const all=read(),ids=new Set(all.map(s=>s.id))
    const added=backup.records.filter(s=>!ids.has(s.id))
    if(!added.length)return toast('没有需要添加的新记录')
    if(!confirm('将添加 '+added.length+' 次打卡，跳过 '+(backup.records.length-added.length)+' 条已有记录。确认导入吗？'))return
-   write([...added,...all])
+   await write([...added,...all])
    anchor=added.map(s=>s.date).sort().pop()
    refresh()
    toast('已导入 '+added.length+' 次打卡')
-  }catch{alert('导入失败，请检查存储空间。原记录未更改。')}
+  }catch(e){alert(accounts.signed?e.message:'导入失败，请检查存储空间。')}
  }
  function showHistory(scope){
   const list=scope==='all'?read().sort((a,b)=>b.date.localeCompare(a.date)):report.list
@@ -259,7 +291,7 @@ const journal=(()=>{
   if(el.id==='scope')showHistory(el.value)
   if(el.id==='jump'&&validDate(el.value)&&el.value<=today()){anchor=el.value;refresh()}
  })
- document.addEventListener('click',e=>{
+ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-op],[data-min]')
   if(!b)return
   if(b.dataset.min){q('#sessionForm [name=minutes]').value=b.dataset.min;return}
@@ -280,7 +312,7 @@ const journal=(()=>{
     try{
      const all=read()
      if(JSON.stringify(all.find(r=>r.id===id))!==JSON.stringify(item))throw Error()
-     write(all.filter(r=>r.id!==id))
+     await write(all.filter(r=>r.id!==id))
      refresh()
      if(scope==='all'&&q('#scope'))showHistory(scope)
      toast('记录已删除，报告已更新')
@@ -366,5 +398,5 @@ const journal=(()=>{
   preview.showModal()
   preview.scrollTop=0
  }
- return {view,leave}
+ return {view,leave,refresh,migrate}
 })()
