@@ -54,21 +54,21 @@ function toggle(list,id){
 }
 let slide=0,filter=-1,plan=0
 const slides=[
- ['cover','室内抱石，','从入门到精通','从第一次上墙到攻克难线，循序渐进掌握抱石技巧。',1],
- ['balance','找到重心，','让动作更轻盈','用转髋和旗式控制摆动，在移动中保持平衡。',7],
- ['roof','读懂难点，','突破你的极限','从仰角发力到动态协调，找到适合自己的解法。',13]
+ ['intro','室内抱石，','从入门到精通','18 节分级课程，跟着动画拆解每一个动作。',1],
+ ['flow','找到重心，','让动作更轻盈','用转髋和旗式控制摆动，在移动中保持平衡。',7],
+ ['move','读懂难点，','突破你的极限','从仰角发力到动态协调，找到适合自己的解法。',13]
 ]
 function banner(){
  let [photo,a,b,sub,id]=slides[slide]
  let next=slide===0&&state.done.length&&courses.find(c=>!state.done.includes(c.id))
- return `<div class="hero hero${slide}" style="--photo:url('assets/${photo}.webp')">
+ return `<div class="hero hero${slide}">
  <div class="wrap inside"><div class="copy">
  <div class="eyebrow">INDOOR BOULDERING</div>
  <h1>${a}<br>${b}<i></i></h1>
  <p>${sub}</p>
  <div class="actions"><a class="btn hot" href="#lesson/${next?next.id:id}">${icon('book')}${next?'继续学习':'开始学习'}</a><a class="btn glass" href="#path">${icon('map')}学习路线</a></div>
  </div>
- <div class="dots">${slides.map((s,i)=>`<button data-slide="${i}" aria-label="第 ${i+1} 张" aria-pressed="${i===slide}"></button>`).join('')}</div>
+ <img class="coverArt" src="assets/${photo}.webp" alt=""><div class="dots">${slides.map((s,i)=>`<button data-slide="${i}" aria-label="第 ${i+1} 张" aria-pressed="${i===slide}"></button>`).join('')}</div>
  <div class="controls"><button aria-label="上一张" data-slide="${(slide+2)%3}">${icon('prev')}</button><button aria-label="下一张" data-slide="${(slide+1)%3}">${icon('next')}</button></div>
  </div></div>`
 }
@@ -85,8 +85,8 @@ function bookmark(id){
 const photo=c=>`<img src="assets/${c.img}.webp" alt="">`
 function grid(list){
  return `<div class="grid">${list.map(c=>`<article><a href="#lesson/${c.id}">
- <div class="thumb">${photo(c)}<span class="badge">${levels[c.level]}</span></div>
- <h3>${c.title}</h3><div class="meta">${c.tag} <span>·</span> ${state.done.includes(c.id)?'已学完':'图文教程'}</div></a>
+ <div class="thumb">${demos.poster(c.id)}<span class="badge">${levels[c.level]}</span></div>
+ <h3>${c.title}</h3><div class="meta">${c.tag} <span>·</span> ${state.done.includes(c.id)?'已学完':'动画讲解'}</div></a>
  ${bookmark(c.id)}</article>`).join('')}</div>`
 }
 function row(c){
@@ -97,21 +97,33 @@ function home(){
  return `<section id="slider" aria-label="推荐专题">${banner()}</section>
  <section class="wrap explore"><div class="heading"><h2>探索课程</h2>${tabs('filter',filter)}<a class="more" href="#library/${filter}">查看全部 ${icon('next')}</a></div>
  ${grid(picks.map(id=>courses[id-1]))}
- <div class="feature"><div><h2>下一次去岩馆，练什么？</h2><p>选好阶段，每次专注一个动作，记下你的练习心得。</p><a class="btn light" href="#plan">查看训练计划</a></div></div></section>`
+ <div class="feature"><img loading="lazy" src="assets/kit.webp" alt=""><div><h2>下一次去岩馆，练什么？</h2><p>选好阶段，每次专注一个动作，记下你的练习心得。</p><a class="btn light" href="#plan">查看训练计划</a></div></div></section>`
 }
 const intro=(title,sub)=>`<h1>${title}</h1><p class="lead">${sub}</p>`
 function path(){
  return intro('学习路线',`已学完 ${state.done.length} / 18 节 · 进度保存在本浏览器`)+levels.map((l,i)=>`<section class="panel"><h2>${l}</h2><p>${stages[i]}</p>${courses.filter(c=>c.level===i).map(row).join('')}</section>`).join('')
 }
+function doneButton(id){
+ const done=state.done.includes(id)
+ return `<button class="btn ${done?'dark':'hot'}" data-done="${id}" aria-pressed="${done}">${icon('check')}${done?'已学完':'标记学完'}</button>`
+}
 function lesson(c){
- const done=state.done.includes(c.id)
+ const g=guide[c.id-1]
  return `<a class="more" href="#library/${c.level}">${icon('prev')} ${levels[c.level]}课程</a>
  <div class="lessonTitle"><h1>${c.title}</h1>${bookmark(c.id)}</div><p class="lead">${c.intro}</p>
- <div class="wide">${photo(c)}</div>
- <div class="safety">先参加岩馆安全培训，确认落地区和下攀路径。${c.level===2||c.id===12?'请在教练指导下练习。':''}<a href="#safety">安全须知</a></div>
- ${c.steps.map((s,i)=>{const [t,p]=s.split('｜');return `<h2 class="step"><em>${i+1}</em>${t}</h2><p>${p}</p>`}).join('')}
- <div class="panel"><h3>到馆练习</h3><p>${c.drill}</p><h3>课后自检</h3><p>${c.check}</p></div>
- <div class="end"><button class="btn ${done?'dark':'hot'}" data-done="${c.id}" aria-pressed="${done}">${icon('check')}${done?'已学完':'标记学完'}</button>
+ ${demos.markup(c.id)}
+ <div class="safety">动画为简化示意。请先参加岩馆安全培训，确认落地区和下攀路径。${c.level===2||c.id===12?'请在教练指导下练习。':''}<a href="#safety">安全须知</a></div>
+ <div class="reading">
+ <h2>${g.heading}</h2><p>${g.scene}</p>
+ ${c.steps.map((s,i)=>{const [t,p]=s.split('｜');return `<h2 class="step"><em>${i+1}</em>${t}</h2><p>${p}</p><p>${g.notes[i]}</p>`}).join('')}
+ <h2>常见问题</h2>
+ ${g.errors.map(([q,a])=>`<div class="mistake"><h3>${q}</h3><p>${a}</p></div>`).join('')}
+ <div class="panel fieldwork"><h3>到馆练习</h3><p>${c.drill}</p><p>${g.practice}</p><h3>课后自检</h3><p>${c.check}</p></div>
+ <section class="quiz"><h2>试试看</h2><p>${g.quiz[0]}</p>
+ ${g.quiz.slice(1,4).map((v,i)=>`<button data-answer="${i}" aria-pressed="false"><b>${'ABC'[i]}</b>${v}</button>`).join('')}
+ <p id="explain" role="status"></p></section>
+ </div>
+ <div class="end">${doneButton(c.id)}
  <a class="more" href="${c.id===18?'#path':'#lesson/'+(c.id+1)}">${c.id===18?'查看学习进度':'下一课'} ${icon('next')}</a></div>`
 }
 function training(){
@@ -126,11 +138,13 @@ function term(t){
 function safety(){
  return intro('安全须知','本网站用于课前预习和课后复盘。请向岩馆教练现场学习安全操作。')+`<h2>上墙前</h2><p>即使有保护垫，坠落仍可能导致严重伤害。参加岩馆安全培训，现场学习下攀与落地。清空口袋，移走垫上物品，先热身。检查自己与邻线的落地区是否重叠。</p>
  <h2>攀爬和等待</h2><p>避免进入他人下方和可能摆到的区域。预留体力，尽量沿大点下攀到低处再离墙。没有把握就及时退出，请工作人员协助。出现疼痛立即停止。</p>
- <h2>延伸阅读</h2><p>课程配图由 AI 生成，仅作场景展示。以下英文资料可供查阅。</p>
+ <h2>延伸阅读</h2><p>卡通插画和场景配图由 AI 生成。动画是简化示意，标记和箭头用于提示观察位置，不代表精确的受力数据或安全距离。以下英文资料可供查阅。</p>
  <div class="refs"><a href="https://www.theclimbinghangar.com/terms-and-conditions">The Climbing Hangar · 抱石安全规则</a>
  <a href="https://www.theclimbinghangar.com/knowledge-basic-technique/indoor-climbing-wall-etiquette">The Climbing Hangar · 岩馆礼仪</a>
  <a href="https://www.rei.com/learn/expert-advice/climbing-techniques.html">REI · 脚法与平衡技术</a>
- <a href="https://www.climbstrong.com/resource-posts/fundamental-skills-precision-execution-and-balance">Climb Strong · 精准度与平衡练习</a></div>`
+ <a href="https://www.climbstrong.com/resource-posts/fundamental-skills-precision-execution-and-balance">Climb Strong · 精准度与平衡练习</a>
+ <a href="https://www.climbing.com/skills/why-to-train-dynamic-climbing/">Climbing · 动态与死点时机</a>
+ <a href="https://www.climbstrong.com/resource-posts/boulder-strength-skill-sessions">Climb Strong · 分项练习与复盘</a></div>`
 }
 
 function menu(open){
@@ -161,16 +175,17 @@ function render(reset=true){
  }
  main.className=cls
  main.innerHTML=html
+ demos.bind()
  document.querySelectorAll('[data-note]').forEach(el=>el.value=state.notes[el.dataset.note]||'')
  const active=['lesson','path'].includes(page)?'library':page||'home'
  document.querySelectorAll('nav a,#saved').forEach(el=>el.classList.toggle('active',el.hash==='#'+active))
- document.title=cls?main.querySelector('h1').textContent+' · 岩序':'岩序 · 室内抱石，从入门到精通'
+ document.title=cls?main.querySelector('h1').textContent+' · 目标V18':'目标V18 · 室内抱石，从入门到精通'
  menu(false)
  if(reset){window.scrollTo(0,0);main.focus({preventScroll:true})}
 }
 function results(){
  const q=input.value.trim().toLowerCase()
- const list=courses.filter(c=>JSON.stringify([levels[c.level],c.title,c.tag,c.intro,c.steps,c.drill]).toLowerCase().includes(q))
+ const list=courses.filter(c=>JSON.stringify([levels[c.level],c.title,c.tag,c.intro,c.steps,c.drill,guide[c.id-1]]).toLowerCase().includes(q))
  const matches=terms.filter(t=>t.join(' ').toLowerCase().includes(q))
  $('#results').innerHTML=q?(list.map(row).join('')+matches.map(term).join('')||'<p>没有找到匹配内容，试试「重心」或「脚法」。</p>'):'<h3>推荐课程</h3>'+[0,4,7,12].map(i=>row(courses[i])).join('')
  finder.scrollTop=0
@@ -194,6 +209,13 @@ document.addEventListener('click',e=>{
  menu(false)
  if(!b)return
  const d=b.dataset
+ if('answer' in d){
+  const g=guide[+$('.demo').dataset.demo-1]
+  const right=+d.answer===g.answer
+  document.querySelectorAll('[data-answer]').forEach(btn=>btn.setAttribute('aria-pressed',btn===b))
+  $('#explain').textContent=(right?'答对了。':'再想一想。')+g.quiz[4]
+  $('#explain').classList.toggle('correct',right)
+ }
  if(b.id==='search'){input.value='';results();finder.showModal();input.focus()}
  if(b.id==='close')finder.close()
  if('slide' in d)changeSlide(+d.slide)
@@ -214,7 +236,7 @@ document.addEventListener('click',e=>{
  if('done' in d){
  const id=+d.done
  toggle(state.done,id)
- render(false)
+ b.outerHTML=doneButton(id)
  toast(state.done.includes(id)?'进度已更新 · '+state.done.length+' / 18':'已取消学完标记')
  }
 })
