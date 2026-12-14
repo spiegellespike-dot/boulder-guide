@@ -158,6 +158,7 @@ function render(reset=true){
  if(page==='library'&&reset) filter=levels[+arg]?+arg:-1
  let html='',cls='wrap page narrow'
  switch(page){
+ case 'log': cls='wrap page journal';html=journal.view();break
  case 'library':
  cls='wrap page'
  html=intro('课程库','18 节室内抱石课，按阶段选择你的练习。')+tabs('filter',filter)+grid(courses.filter(c=>filter<0||c.level===filter))
@@ -174,6 +175,7 @@ function render(reset=true){
  default: cls='';html=home()
  }
  main.className=cls
+ if(page!=='log') journal.leave()
  main.innerHTML=html
  demos.bind()
  document.querySelectorAll('[data-note]').forEach(el=>el.value=state.notes[el.dataset.note]||'')

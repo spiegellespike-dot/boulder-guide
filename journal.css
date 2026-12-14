@@ -1,0 +1,136 @@
+.tools .quickLog{display:none}
+.journal{max-width:1000px;--line:#dfe5ee}
+.journal button,.journal a,.journal select,#sessionEditor button,#reportImage button{touch-action:manipulation}
+.jflex,.rowActions,.dateNav,.presets,.routeLine{display:flex;align-items:center;gap:12px}
+.jflex{justify-content:space-between}
+.journal h2{margin:0;font-size:1.3rem}
+.logHead .btn svg,.addLine svg{width:19px}
+.periodHead{margin:34px 0 22px;flex-wrap:wrap}
+.periodHead .tabs{margin:0}
+.dateNav{gap:6px}
+.dateNav button,.editBar button,#reportImage button{height:42px;min-width:42px;display:grid;place-items:center;border-radius:24px;background:#f3f6fc}
+.dateNav button:disabled{opacity:.35;cursor:default}
+.dateNav button[data-op=today]{font-size:.9rem;padding:0 12px;color:#34509b}
+.dateNav label{position:relative;min-width:175px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;padding:7px 0;text-decoration:underline dotted #aab7cc;text-underline-offset:6px}
+.dateNav input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.dateNav input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.dateNav label:focus-within{outline:2px solid #388eff}
+.summaryCard,.trend,.dist,.entry,.blankLog,.backups{padding:26px 30px;border-radius:24px}
+.blankLog,.backups{background:#f4f7fc}
+.blankLog{text-align:center;padding:30px 20px 44px}
+.blankLog img{width:min(65%,245px);mix-blend-mode:multiply;margin-bottom:16px}
+.blankLog p{max-width:400px;margin:12px auto 22px;color:#53607b;text-wrap:balance}
+.blankLog .btn{margin:auto}
+.summaryCard{background:radial-gradient(ellipse at top right,#294579,transparent 68%),var(--ink);color:white}
+.posterBtn{color:white;padding:8px 16px;border-radius:25px;background:#ffffff1a;border:1px solid #ffffff42;font-size:.93rem}
+.stats{display:grid;grid-template-columns:1.6fr repeat(5,1fr);gap:14px;margin:26px 0}
+.stats span{font-size:.9rem;color:#cdd9f5}
+.stats strong{display:block;font-size:clamp(1.2rem,2vw,1.55rem);margin-top:3px;line-height:1.4;font-variant-numeric:tabular-nums}
+.stats>div:first-child strong{color:#ff9c63}
+.journal .summaryCard p{margin:0;border-top:1px solid #ffffff26;padding-top:16px;color:#dbe7ff;font-size:.94rem}
+.trend,.dist,.entry{border:1px solid var(--line)}
+.trend,.distGrid,.entry,.backups{margin-top:20px}
+.bars{display:flex;align-items:stretch;margin-top:24px}
+.bars button{flex:1;min-width:0;text-align:center;color:#52607a;font-size:.88rem;line-height:1.6}
+.bars button>span:last-child{display:block;height:23px}
+.bars .track{display:flex;align-items:flex-end;justify-content:center;height:105px;margin-bottom:9px;border-bottom:1px solid var(--line);background:linear-gradient(to bottom,#e9eef6 1px,transparent 1px) top/100% 50%}
+.bars i{display:block;width:min(65%,34px);border-radius:9px 9px 2px 2px;background:#ff813d;min-height:5px}
+.bars i[style="height:0%"]{background:#dce4f1}
+.bars button[aria-pressed=true] i,.bars button:hover i{background:#4267c6}
+.bars button[aria-pressed=true]{color:#2146a1;font-weight:700}
+.distGrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.distRow{display:grid;grid-template-columns:minmax(56px,26%) 1fr auto;align-items:center;gap:12px;margin-top:16px;font-size:.95rem}
+.distRow b{font-weight:500;overflow-wrap:anywhere}
+.distRow span,.distRow i,.distRow em{display:block;border-radius:10px;height:10px;background:#f2f4f9}
+.distRow i{background:#cedbfc}
+.distRow em{background:#4c73d9}
+.distRow div{font-variant-numeric:tabular-nums}
+.rule{display:block;margin:18px 0;color:#616c81}
+#entries{scroll-margin-top:90px;margin:40px 0}
+.journal select,#sessionEditor select{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8'%3E%3Cpath d='m1 1 6 6 6-6' fill='none' stroke='%2314213f' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center}
+#scope{font:inherit;font-size:.91rem;padding:10px 30px 10px 12px;border-radius:12px;color:inherit;border:1px solid var(--line)}
+.entry{padding-bottom:10px;overflow-wrap:anywhere}
+.entry strong{color:#b63e0c;text-align:right}
+.entry .jflex{margin-bottom:14px}
+.gym{margin-bottom:12px;color:#5c6780}
+.routeLine{padding:12px 0;border-top:1px solid var(--line)}
+.routeLine b{background:#eff3fc;min-width:58px;text-align:center;padding:4px 8px;font-size:.94rem;border-radius:10px}
+.routeLine span{flex:1;font-weight:600}
+.routeLine span small{display:block;font-weight:400}
+.routeLine em{font-size:.88rem;color:#636e86;font-style:normal;min-width:55px;text-align:right}
+.routeLine em.sent{color:#067450}
+.entry .note{white-space:pre-wrap;background:#f6f8fb;border-radius:12px;padding:12px 14px;font-size:.96rem;margin:4px 0}
+.rowActions{justify-content:flex-end;gap:18px}
+.rowActions button,.backups button,.routeEdit button{font-size:.92rem;font-weight:600;min-height:42px;color:#3257a7}
+.rowActions [data-op=delete],.routeEdit button{color:#b43728}
+.backups p{margin:6px 0;font-size:.91rem;color:#5b6780}
+.backups button{margin-right:24px}
+#sessionEditor,#reportImage{margin:auto;max-height:92vh;max-height:92dvh;width:min(560px,94vw);overscroll-behavior:contain}
+.editBar,.editFoot{position:sticky;background:white;z-index:1;padding:12px 24px}
+.editBar{top:0;border-bottom:1px solid #eee}
+.editBar h2{font-size:1.3rem}
+.editFoot{bottom:0;padding-bottom:max(14px,env(safe-area-inset-bottom));border-top:1px solid #eee}
+.editFoot [role=alert]{color:#b33113;font-size:.91rem}
+.editFoot .btn{width:100%}
+.editBody{padding:6px 24px 24px}
+.editBody label{font-size:.91rem;font-weight:600;display:block;min-width:0;margin-top:14px}
+.editBody [hidden]{display:none}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.editBody :is(input,textarea,select){display:block;width:100%;min-width:0;color:inherit;font-family:inherit;font-size:1rem;font-weight:400;line-height:1.4;background-color:white;border:1px solid #d8dfea;border-radius:12px;min-height:45px;padding:9px 10px;margin:6px 0 0}
+.editBody input[type=date]{appearance:none}
+.editBody select{padding-right:30px}
+.presets{gap:8px;margin-top:10px}
+.presets button{flex:1;border-radius:10px;background:#eff3fc;min-height:38px;font-size:.88rem}
+.routeEdit{border:0;border-radius:18px;background:#f3f6fc;padding:6px 16px 18px;margin:20px 0 0;min-width:0}
+.routeEdit .jflex{min-height:42px}
+.routeEdit .fields:nth-child(2) label{margin-top:0}
+.addLine{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;margin:14px 0;border:1px dashed #a7b7d4;color:#3155a2;padding:11px;border-radius:15px;font-weight:600}
+#reportImage{padding:16px;width:min(445px,94vw)}
+#reportImage img{display:block;width:100%;margin:12px auto;border-radius:16px}
+#reportImage .btn{width:100%}
+@media(max-width:930px){
+ nav{gap:2.6vw}
+ .stats{grid-template-columns:1.3fr 1fr 1fr}
+}
+@media(max-width:760px){
+ .tools .quickLog{display:flex;color:white;background:#1b2b4b;border-radius:24px;height:32px;width:52px;font-size:.88rem}
+ .tools .quickLog.active{color:white;background:#c94a10}
+ .journal h2{font-size:1.13rem}
+ .logHead .btn{min-height:43px;padding:0 16px;gap:4px}
+ .periodHead{margin:20px 0 14px;gap:8px}
+ .dateNav{width:100%;justify-content:center;gap:4px}
+ .dateNav label{flex:1;min-width:0;font-size:.9rem}
+ .dateNav button{min-width:36px;height:36px}
+ .dateNav button[data-op=today]{padding:0 8px;font-size:.82rem}
+ .summaryCard,.trend,.dist,.entry,.backups{padding:18px;border-radius:19px}
+ .stats{gap:17px 10px;grid-template-columns:1.45fr 1fr 1fr;margin:18px 0}
+ .stats strong{font-size:1.06rem}
+ .stats span,.journal .summaryCard p{font-size:.85rem}
+ .posterBtn{padding:7px 12px;font-size:.86rem}
+ .distGrid{grid-template-columns:1fr;gap:14px}
+ .distGrid,.entry,.trend{margin-top:14px}
+ .entry{padding-bottom:6px}
+ .entry .jflex{font-size:.96rem}
+ .routeLine{gap:8px}
+ .routeLine b{font-size:.82rem;min-width:48px;padding:5px}
+ .trend .jflex{flex-wrap:wrap;gap:6px}
+ .bars1 button,.bars2 button{font-size:.78rem}
+ .bars1 button>span:last-child{position:relative;left:50%;transform:translateX(-50%);width:18px}
+ .editBody,.editBar,.editFoot{padding-left:16px;padding-right:16px}
+ .routeEdit{padding-left:12px;padding-right:12px}
+ .fields{gap:8px}
+ .editBody input[type=date]{padding:8px 3px}
+ .editBody select{padding-left:8px;padding-right:26px}
+ .presets{gap:5px}
+ .presets button{font-size:.8rem}
+}
+@media(max-width:375px){
+ .tools button,.tools #saved{width:36px}
+ .tools .quickLog{width:45px}
+ .stats{grid-template-columns:1.4fr 1fr}
+ .entry .jflex{font-size:.88rem}
+ .dateNav label{font-size:.82rem}
+ .editBody{padding-left:11px;padding-right:11px}
+ .editBody label{font-size:.86rem}
+ .editBody>.fields{grid-template-columns:1.17fr 1fr}
+}
