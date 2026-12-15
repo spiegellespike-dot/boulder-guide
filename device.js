@@ -1,10 +1,10 @@
-// 本机档案按浏览器隔离。共享这台设备的人能切换档案，照片和打卡都不会上传。
+// 本机档案按浏览器隔离。云端关联和同步基线与本地打卡一起原子提交。
 const device=(()=>{
  const legacyKey='boulder-guide.sessions.v1', format='boulder-guide.sessions.v2'
  const dbName='boulder-guide.device.v1', profileLimit=10, photoLimit=4
  const fresh=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
  let db,active=null,profiles=[],opening,channel,problem='',legacyIssue='',epoch=0,saving=false
- const drafts=new Map()
+ const drafts=new Map(),linkedProfiles=new Map()
  const idOK=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id)
  const requireValid=(ok,message='记录格式不正确，请检查备份文件。')=>{if(!ok)throw Error(message)}
  const short=(s,n)=>typeof s==='string'&&s.length<=n
@@ -23,16 +23,26 @@ const device=(()=>{
  function clean(rows){
   requireValid(Array.isArray(rows))
   const seen=new Set()
-  return rows.map(s=>{
+  return Array.from(rows,s=>{
    requireValid(s&&short(s.id,64)&&/^[a-zA-Z0-9-]+$/.test(s.id)&&!seen.has(s.id))
    seen.add(s.id)
    requireValid(short(s.date,10)&&/^\d{4}-\d\d-\d\d$/.test(s.date)&&s.date>='1900-01-01'&&
     Number.isFinite(Date.parse(s.date))&&new Date(s.date).toISOString().slice(0,10)===s.date)
    requireValid(count(s.minutes,1440)&&short(s.gym,60)&&short(s.note,1000)&&Array.isArray(s.routes))
    const photos=s.photos===undefined?[]:s.photos
-   requireValid(Array.isArray(photos)&&photos.every(idOK)&&photos.length<=photoLimit&&new Set(photos).size===photos.length,'每次打卡最多保存 4 张不同的照片。')
-   return {id:s.id,date:s.date,minutes:s.minutes,gym:s.gym,note:s.note,routes:s.routes.map(cleanRoute),photos:photos.slice()}
+   requireValid(Array.isArray(photos)&&photos.length<=photoLimit&&Array.from(photos).every(idOK)&&new Set(photos).size===photos.length,'每次打卡最多保存 4 张不同的照片。')
+   return {id:s.id,date:s.date,minutes:s.minutes,gym:s.gym,note:s.note,routes:Array.from(s.routes,cleanRoute),photos:photos.slice()}
   })
+ }
+ function validateCloud(rows){
+  try{return clean(rows)}
+  catch{throw Error('云端记录格式有误，本机记录未被覆盖。')}
+ }
+ function validateLink(link){
+  requireValid(link&&short(link.uid,128)&&/^[a-zA-Z0-9_-]+$/.test(link.uid)&&
+   short(link.name,128)&&link.name.trim()&&!/[\x00-\x1f\x7f]/.test(link.name)&&
+   Number.isSafeInteger(link.version)&&link.version>=0,'云端档案信息有误，请重新登录。')
+  return {uid:link.uid,name:link.name,version:link.version,base:validateCloud(link.base)}
  }
  function friendly(e){
   if(e?.name==='QuotaExceededError')return Error('浏览器空间不足。请先导出备份，再清理空间或减少照片。')
@@ -84,6 +94,8 @@ const device=(()=>{
  }
  function update(all,next){
   profiles=all.sort((a,b)=>a.order-b.order).map(({id,name})=>({id,name}))
+  linkedProfiles.clear()
+  for(const {id,name,link} of all)if(link)linkedProfiles.set(link.uid,{id,name})
   if(active?.id!==next.id)discardPhotos()
   active=next
   return api.profile
@@ -146,7 +158,7 @@ const device=(()=>{
  function checkOwner(owner){
   requireValid(active?.id===owner.id&&active?.revision===owner.revision,'当前档案已经更新，请重新操作。')
  }
- async function commit(rows,files,owner){
+ async function commit(rows,files,owner,link=null){
   checkOwner(owner)
   requireValid(!saving,'上一条打卡正在保存，请稍等。')
   saving=true
@@ -155,8 +167,19 @@ const device=(()=>{
    const after=ids(records)
    const saved=await tx(['profiles','images'],'readwrite',async store=>{
     const users=store('profiles'),images=store('images')
-    const latest=await request(users.get(owner.id))
+    // During sync, check all profile bindings within this same write transaction.
+    // A second tab may have linked a different profile since the remote request.
+    const all=link?await request(users.getAll()):null
+    const latest=all?all.find(p=>p.id===owner.id):await request(users.get(owner.id))
+    checkOwner(owner)
     requireValid(latest?.revision===owner.revision,'其他页面已修改了打卡。请刷新后重新编辑，原记录未被覆盖。')
+    if(link){
+     requireValid(!latest.link||latest.link.uid===link.uid,'此档案已绑定其他账号，请切换本机档案。')
+     requireValid(!all.some(p=>p.id!==owner.id&&p.link?.uid===link.uid),'该账号已绑定其他本机档案，请刷新后切换档案。')
+     requireValid(!latest.link||latest.link.version<=link.version,'云端版本已更新，请重新同步。')
+     if(JSON.stringify(latest.link)===JSON.stringify(link)&&JSON.stringify(latest.records)===JSON.stringify(records))return null
+     latest.link=link
+    }
     const before=ids(latest.records)
     for(const id of after){
      if(before.has(id))continue
@@ -169,8 +192,9 @@ const device=(()=>{
     users.put(latest)
     return latest
    })
-   if(active.id===saved.id){
+   if(saved&&active.id===saved.id){
     active=saved
+    if(link)linkedProfiles.set(link.uid,{id:saved.id,name:saved.name})
     if(files===drafts)discardPhotos()
     notify()
    }
@@ -265,9 +289,13 @@ const device=(()=>{
   requireValid(short(encoded,1400000)&&encoded.startsWith(prefix),err)
   let data
   try{data=atob(encoded.slice(prefix.length))}catch{throw Error(err)}
-  requireValid(data.startsWith('\xff\xd8\xff')&&data.endsWith('\xff\xd9')&&data.length<=1024*1024,err)
   const bytes=new Uint8Array(data.length)
   for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i)
+  return checkedJPEG(bytes,err)
+ }
+ async function checkedJPEG(bytes,err){
+  const size=bytes.length
+  requireValid(size<=1024*1024&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&bytes[size-2]===255&&bytes[size-1]===217,err)
   // Read the JPEG SOF before handing the file to the image decoder.
   let validSize=false
   for(let p=2;bytes[p]===255&&p+9<bytes.length;){
@@ -284,6 +312,21 @@ const device=(()=>{
   const image=await loadImage(blob)
   requireValid(Math.max(image.naturalHeight,image.naturalWidth)<=1600,err)
   return blob
+ }
+ async function syncCommit({id,revision,link,records,files=new Map()}){
+  const owner={id,revision}
+  checkOwner(owner)
+  const next=validateLink(link),rows=validateCloud(records)
+  const current=ids(snapshot().records),incoming=new Map()
+  const err='云端照片缺失或损坏，本机记录未被覆盖。'
+  // Decode downloaded images outside IndexedDB. Never consume unsaved editor drafts.
+  for(const key of ids(rows)){
+   if(current.has(key))continue
+   const file=files.get(key)
+   requireValid(file instanceof Blob&&file.size>0&&file.size<=1024*1024,err)
+   incoming.set(key,await checkedJPEG(new Uint8Array(await file.arrayBuffer()),err))
+  }
+  await commit(rows,incoming,owner,next)
  }
  const previews=new WeakMap()
  async function preview(file){
@@ -346,6 +389,10 @@ const device=(()=>{
   init,create:name=>choose('create',name),select:id=>choose('select',id),
   rename:name=>choose('rename',name),reload:()=>choose('reload'),
   save:rows=>commit(rows,drafts,snapshot()),addPhoto,photo,discardPhotos,backup,preview,restore,
+  validateCloud,syncCommit,
+  linkedProfile(uid){const p=linkedProfiles.get(uid);return p?{...p}:null},
+  get revision(){return active?.revision??0},
+  get link(){return active?.link??null},
   onchange:null,
   get ready(){return !!active&&!problem},
   get problem(){return problem},

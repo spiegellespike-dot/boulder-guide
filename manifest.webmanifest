@@ -5,7 +5,7 @@
   "description": "记录攀岩时长、线路和照片，回顾每周进步，随时查阅抱石教程。",
   "lang": "zh-CN",
   "scope": "./",
-  "start_url": "./?v=5#home",
+  "start_url": "./?v=6#home",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",

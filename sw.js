@@ -1,13 +1,13 @@
 // Scope all cache names and paths to the GitHub Pages project, including on a shared host.
-const version = '5'
+const version = '6'
 const scope = new URL(self.registration.scope)
 const prefix = 'target-v18:' + scope.pathname + ':'
 const cacheName = prefix + version
 const absolute = path => new URL(path, scope).href
 const home = absolute('index.html')
 const bundles = [
-  'style.css', 'journal.css', 'partners.css', 'local.css',
-  'lessons.js', 'guide.js', 'diagrams.js', 'device.js', 'partners.js', 'journal.js', 'app.js'
+  'style.css', 'journal.css', 'partners.css', 'local.css', 'cloud.css',
+  'lessons.js', 'guide.js', 'diagrams.js', 'device.js', 'reconcile.js', 'cloud-config.js', 'cloud.js', 'partners.js', 'journal.js', 'app.js'
 ]
 const artwork = [
   'balance', 'chalk', 'cover', 'flow', 'foot', 'gym', 'hand', 'hip', 'intro',

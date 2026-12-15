@@ -9,17 +9,21 @@
 <link rel="icon" href="assets/mark.svg">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=5">
-<link rel="stylesheet" href="journal.css?v=5">
-<link rel="stylesheet" href="partners.css?v=5">
-<link rel="stylesheet" href="local.css?v=5">
-<script defer src="lessons.js?v=5"></script>
-<script defer src="guide.js?v=5"></script>
-<script defer src="diagrams.js?v=5"></script>
-<script defer src="device.js?v=5"></script>
-<script defer src="partners.js?v=5"></script>
-<script defer src="journal.js?v=5"></script>
-<script defer src="app.js?v=5"></script>
+<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="journal.css?v=6">
+<link rel="stylesheet" href="partners.css?v=6">
+<link rel="stylesheet" href="local.css?v=6">
+<link rel="stylesheet" href="cloud.css?v=6">
+<script defer src="lessons.js?v=6"></script>
+<script defer src="guide.js?v=6"></script>
+<script defer src="diagrams.js?v=6"></script>
+<script defer src="device.js?v=6"></script>
+<script defer src="reconcile.js?v=6"></script>
+<script defer src="cloud-config.js?v=6"></script>
+<script defer src="cloud.js?v=6"></script>
+<script defer src="partners.js?v=6"></script>
+<script defer src="journal.js?v=6"></script>
+<script defer src="app.js?v=6"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -27,7 +31,7 @@
 <nav id="nav" aria-label="网站导航">
 <a href="#home">攀岩日记</a><a href="#reports">成长报告</a><a href="#team">岩友小队</a><a href="#learn">抱石课堂</a>
 </nav>
-<div class="tools"><button id="search" aria-label="搜索课程和词条"></button><a id="saved" href="#saved" aria-label="我的收藏"></a><button id="profile" data-op="profile" aria-label="本机档案与备份">我</button></div>
+<div class="tools"><button id="search" aria-label="搜索课程和词条"></button><a id="saved" href="#saved" aria-label="我的收藏"></a><button id="profile" data-op="profile" aria-label="档案与备份">我</button></div>
 </div></header>
 <main id="main" tabindex="-1"></main>
 <nav class="dock" aria-label="快捷导航"></nav>
@@ -38,6 +42,7 @@
 </dialog>
 <dialog id="sessionEditor" aria-labelledby="editTitle"></dialog>
 <dialog id="reportImage" aria-label="攀岩报告图片"></dialog>
+<dialog id="cloudPanel" aria-labelledby="cloudTitle"></dialog>
 <dialog id="identity" aria-labelledby="identityTitle"></dialog>
 <div role="status" id="toast"></div>
 </body></html>

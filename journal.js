@@ -71,7 +71,7 @@ const journal=(()=>{
 
  const identity=q('#identity')
  const read=()=>device.records
- const write=data=>device.save(data)
+ const write=async data=>{await device.save(data);cloud.changed()}
  const sorted=()=>[...read()].sort((a,b)=>b.date.localeCompare(a.date))
  const pref=k=>'v18.'+device.profile.id+'.'+k
  function val(k){try{return localStorage.getItem(pref(k))}catch{return null}}
@@ -137,6 +137,7 @@ const journal=(()=>{
    <p>${running?'<time id="elapsed"></time>':here?'今天共爬了 '+duration(here):'记下今天的每一次尝试。'}</p>
    <div class="dailyActions">${running?btn('finish',icon('check')+'结束打卡','btn hot')+btn('reset','放弃计时','btn pale'):btn('new',plus+'记一次','btn hot')+btn('time',icon('clock')+'开始计时','btn pale')}</div>
   </section>
+  ${cloud.enabled?'<button type="button" class="quickSync" data-cloud="open"><span>'+ (device.link?'云同步':'登录与云同步')+'</span><small data-sync-status>'+esc(cloud.brief())+'</small>'+icon('next')+'</button>':''}
   ${device.legacyIssue?`<p role="alert">${esc(device.legacyIssue)}</p>`:''}
   <section class="weekPanel">
    <div class="jflex"><h2>这一周</h2><label class="goal ${streak?'met':''}">${streak?'已达标 · ':''}目标 ${days} / ${goal()} 天
@@ -154,7 +155,7 @@ const journal=(()=>{
    </section>
    <aside class="sideLinks">
     <a href="#team">${icon('team')}<div><b>和岩友一起坚持</b><small>分享本周进度，为彼此加油</small></div>${icon('next')}</a>
-    <button data-op="profile">${icon('user')}<div><b>本机档案与备份</b><small>${all.length?'已记 '+all.length+' 次 · ':''}仅存本机，记得导出备份</small></div>${icon('next')}</button>
+    <button data-op="profile">${icon('user')}<div><b>${cloud.enabled?'档案与云同步':'本机档案与备份'}</b><small>${all.length?'已记 '+all.length+' 次 · ':''}<span data-sync-status>${esc(cloud.brief())}</span></small></div>${icon('next')}</button>
     <a href="#learn">${icon('book')}<div><b>抱石课堂</b><small>18 节动画课 · 从入门到进阶</small></div>${icon('next')}</a>
    </aside>
   </div>`
@@ -395,9 +396,10 @@ const journal=(()=>{
 
  function profilePanel(){
   const me=device.profile,profiles=device.profiles
-  identity.innerHTML=`<div class="jflex editBar"><h2 id="identityTitle">本机档案与备份</h2><button type="button" data-op="closeProfile" aria-label="关闭">${icon('close')}</button></div>
+  identity.innerHTML=`<div class="jflex editBar"><h2 id="identityTitle">${cloud.enabled?'档案与云同步':'本机档案与备份'}</h2><button type="button" data-op="closeProfile" aria-label="关闭">${icon('close')}</button></div>
    <div class="editBody">
-   <p>打卡和照片只存在这个浏览器。清除数据、换手机或换浏览器前，请先导出备份。</p>
+   ${cloud.section()}
+   <p>${device.link?'本机档案已关联 @'+esc(device.link.name)+'。':'打卡和照片默认只保存在这个浏览器。'}清除数据或换手机前，请先导出备份。</p>
    <div class="profileList">${profiles.map(p=>`<button data-op="choose" data-user="${p.id}" aria-pressed="${me.id===p.id}">${esc(p.name)} ${me.id===p.id?icon('check'):''}</button>`).join('')}</div>
    <div class="manage">${btn('rename','修改名字')}${profiles.length<10?btn('create','＋ 新建档案'):''}</div>
    <form id="nameForm" hidden><label><span></span><input name="nick" required maxlength="24" autocomplete="off" placeholder="输入昵称"></label><button type="submit" class="btn dark">确定</button></form>
@@ -421,6 +423,7 @@ const journal=(()=>{
   locked=true
   try{
    await device[op](value)
+   cloud.changed()
    selected=''
    anchor=today()
    limit=5
@@ -448,6 +451,7 @@ const journal=(()=>{
      return
     }
     await device.restore(info)
+    cloud.changed()
     identity.close()
     refresh()
     toast('已导入 '+info.added+' 次打卡')
@@ -538,7 +542,7 @@ const journal=(()=>{
     const scope=q('#scope')?.value
     const item=read().find(r=>r.id===id)
     if(!item)return refresh()
-    if(!confirm('删除 '+pretty(item.date)+' 的这次打卡及其中的 '+item.routes.length+' 条线路？'))return
+    if(!confirm('删除 '+pretty(item.date)+' 的这次打卡及其中的 '+item.routes.length+' 条线路？'+(device.link?'联网登录后，这一删除会同步到其他设备。':'')))return
     try{
      const all=read()
      if(JSON.stringify(all.find(r=>r.id===id))!==JSON.stringify(item))throw Error()
@@ -599,6 +603,7 @@ const journal=(()=>{
   try{sessionStorage.removeItem('v18.session')}catch{}
   await device.init()
   loaded=true
+  if(device.ready)cloud.start()
   refresh()
   device.onchange=()=>{hasChanges=true;sync()}
   window.addEventListener('storage',e=>{
