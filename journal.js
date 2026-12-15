@@ -1,6 +1,5 @@
 // Use local calendar dates at the point of entry, UTC only for calendar arithmetic.
 const journal=(()=>{
- const key='boulder-guide.sessions.v1'
  const grades=['未定级','VB',...Array.from({length:19},(_,i)=>'V'+i)]
  const styles=['平衡线','力量线','动态线','协调线','技术线','耐力线','仰角线','板壁线','屋檐线','综合线','自定义']
  const periods=['周','月','年']
@@ -8,10 +7,10 @@ const journal=(()=>{
  const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')
  const pad=n=>String(n).padStart(2,'0')
  const iso=d=>d.toISOString().slice(0,10)
- function today(){
-  const d=new Date()
+ function writeDate(d){
   return [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
  }
+ const today=()=>writeDate(new Date())
  const date=s=>new Date(s+'T00:00Z')
  const shift=(s,n)=>iso(new Date(+date(s)+n*86400000))
  const mondayIndex=s=>(date(s).getUTCDay()+6)%7
@@ -63,43 +62,38 @@ const journal=(()=>{
   const attempts=total(rows,'tries')
   const best=max==='未定级'?'—':max
   const metrics=[['攀岩时长',duration(minutes)],['到馆次数',list.length+' 次'],['攀岩天数',days+' 天'],['完攀 / 线路',completed.length+' / '+rows.length],['完攀率',rate],['最高完攀',best]]
-  const recap=list.length?`平均每次 ${duration(Math.round(minutes/list.length))}，共尝试 ${attempts} 次。${peak.name}攀岩时间最长，累计 ${duration(peak.minutes)}。`:''
+  const recap=list.length?`平均每次 ${duration(Math.round(minutes/list.length))}${rows.length?`，共尝试 ${attempts} 次`:''}。${peak.name}攀岩时间最长，累计 ${duration(peak.minutes)}。`:''
   return {list,rows,from,to,title,bars,grade,style,metrics,recap,minutes,attempts}
  }
  let anchor=today(),kind=0,report
  const q=s=>document.querySelector(s)
  const editor=q('#sessionEditor'),preview=q('#reportImage')
- const fits=(s,n)=>typeof s==='string'&&s.length<=n
- const whole=(v,max)=>Number.isInteger(v)&&v>=1&&v<=max
- const validDate=v=>fits(v,10)&&/^\d{4}-\d\d-\d\d$/.test(v)&&v>='1900-01-01'&&Number.isFinite(+date(v))&&iso(date(v))===v
- function valid(item){
-  return item&&fits(item.id,64)&&/^[a-zA-Z0-9-]+$/.test(item.id)&&validDate(item.date)&&whole(item.minutes,1440)&&fits(item.gym,60)&&fits(item.note,1000)&&
-    Array.isArray(item.routes)&&item.routes.length>0&&item.routes.every(r=>r&&grades.includes(r.grade)&&fits(r.style,24)&&r.style.trim()&&fits(r.name,60)&&whole(r.tries,999)&&typeof r.sent==='boolean')
+
+ const identity=q('#identity')
+ const read=()=>device.records
+ const write=data=>device.save(data)
+ const sorted=()=>[...read()].sort((a,b)=>b.date.localeCompare(a.date))
+ const pref=k=>'v18.'+device.profile.id+'.'+k
+ function val(k){try{return localStorage.getItem(pref(k))}catch{return null}}
+ function set(k,v){
+  try{
+   if(v===null)localStorage.removeItem(pref(k))
+   else localStorage.setItem(pref(k),String(v))
+   return true
+  }catch{toast('请允许浏览器使用本地存储');return false}
  }
- function checked(data){
-  if(!Array.isArray(data)||!data.every(valid)||new Set(data.map(r=>r.id)).size!==data.length)throw Error('记录格式有误或日期超前')
-  return data
+ const goal=()=>[1,2,3,4,5,6,7].includes(+val('goal'))?+val('goal'):2
+ const timer=()=>Number(val('timer'))||0
+ const elapsed=()=>Math.max(0,Math.floor((Date.now()-timer())/1000))
+ function tick(){
+  const output=q('#elapsed')
+  if(!output)return
+  const s=elapsed()
+  output.textContent=[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(pad).join(':')
  }
- function guest(){return checked(JSON.parse(localStorage.getItem(key)??'[]'))}
- function read(){return accounts.signed?checked(accounts.user?.records):guest()}
- async function write(data){
-  checked(data)
-  if(accounts.signed)return accounts.save(data)
-  localStorage.setItem(key,JSON.stringify(data))
- }
- async function migrate(){
-  const who=accounts.user
-  if(!who)return
-  const local=guest()
-  const byId=new Map(who.records.map(r=>[r.id,r]))
-  const additions=local.filter(r=>!byId.has(r.id))
-  const conflicts=local.filter(r=>byId.has(r.id)&&JSON.stringify(byId.get(r.id))!==JSON.stringify(r))
-  if(!confirm('确认将 '+additions.length+' 条访客打卡移入 '+who.name+'？已同步的记录将从访客模式移除。请确认这些记录都属于你。'+(conflicts.length?'有 '+conflicts.length+' 条同编号但内容不同的记录会保留在本机。':'')))return
-  if(additions.length)await write([...additions,...who.records])
-  if(JSON.stringify(guest())===JSON.stringify(local))localStorage.setItem(key,JSON.stringify(conflicts))
-  if(additions.length)anchor=additions.map(r=>r.date).sort().pop()
-  refresh()
-  toast('已移入 '+additions.length+' 条打卡')
+ let selected='',limit=5,offline=false,hasChanges=false,loaded=false,shownDate=''
+ function sharedWeek(r){
+  return {...device.profile,from:r.from,to:r.to,days:r.bars.filter(b=>b.minutes>0).length,visits:r.list.length,minutes:r.minutes,sent:r.rows.filter(row=>row.sent).length,lines:r.rows.length,goal:goal()}
  }
  const btn=(op,label,cls='')=>`<button type="button" class="${cls}" data-op="${op}">${label}</button>`
  const plus='<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
@@ -122,21 +116,56 @@ const journal=(()=>{
    ${item.gym?`<div class="gym">${esc(item.gym)}</div>`:''}
    ${item.routes.map(r=>`<div class="routeLine"><b>${r.grade}</b><span>${esc(r.style)}${r.name?`<small>${esc(r.name)}</small>`:''}</span><small>${r.tries} 次</small><em class="${r.sent?'sent':''}">${r.sent?'完攀':'未完攀'}</em></div>`).join('')}
    ${item.note?`<p class="note">${esc(item.note)}</p>`:''}
+   ${thumbs(item.photos)}
    <div class="rowActions" data-id="${item.id}">${btn('edit','编辑')}${btn('delete','删除')}</div>
   </section>`
  }
- function view(){
-  if(accounts.signed&&!accounts.user)return '<h1>攀岩打卡</h1>'+accounts.status(0)
-  let all
-  try{all=read()}catch{
-   return '<h1>攀岩打卡</h1><p>无法读取本地打卡数据。请检查浏览器存储权限和设备日期，原记录未被修改。</p>'
-  }
-  report=aggregate(all,anchor,kind)
-  const r=report,now=today()
-  let localCount=0
-  if(accounts.user){try{localCount=guest().length}catch{}}
-  return `<div class="jflex logHead"><h1>攀岩打卡</h1>${btn('new',plus+'记一次','btn hot')}</div>
-  ${accounts.status(localCount)}
+
+ function diary(){
+  const now=today(),all=sorted(),weekData=aggregate(all,now,0)
+  const {days,visits,minutes,sent,lines}=sharedWeek(weekData)
+  const here=weekData.bars[mondayIndex(now)].minutes
+  if(!weekData.bars.some(b=>b.stamp===selected))selected=''
+  const list=selected?all.filter(s=>s.date===selected):all
+  const running=timer()
+  const streak=days>=goal()
+  const remind=all.length>=5&&Date.now()-Number(val('backup'))>30*86400000
+  return `<section class="welcome">
+   <img src="assets/intro.webp" alt="" fetchpriority="high">
+   <div class="todayDate">${Number(now.slice(5,7))} 月 ${Number(now.slice(-2))} 日<span>星期${week[mondayIndex(now)]}</span></div>
+   <h1>${running?'攀岩计时中':here?'今天已打卡':'今天，爬了吗'}<i>${running||here?'。':'？'}</i></h1>
+   <p>${running?'<time id="elapsed"></time>':here?'今天共爬了 '+duration(here):'记下今天的每一次尝试。'}</p>
+   <div class="dailyActions">${running?btn('finish',icon('check')+'结束打卡','btn hot')+btn('reset','放弃计时','btn pale'):btn('new',plus+'记一次','btn hot')+btn('time',icon('clock')+'开始计时','btn pale')}</div>
+  </section>
+  ${device.legacyIssue?`<p role="alert">${esc(device.legacyIssue)}</p>`:''}
+  <section class="weekPanel">
+   <div class="jflex"><h2>这一周</h2><label class="goal ${streak?'met':''}">${streak?'已达标 · ':''}目标 ${days} / ${goal()} 天
+    <select id="goal" aria-label="每周攀岩目标天数">${week.map((_,i)=>`<option value="${i+1}" ${i+1===goal()?'selected':''}>每周 ${i+1} 天</option>`).join('')}</select></label></div>
+   <div class="weekInside">
+   <div class="calendar">${weekData.bars.map((b,i)=>`<button type="button" data-op="day" data-day="${b.stamp}" aria-pressed="${selected===b.stamp}" class="${b.stamp===now?'now ':''}${b.minutes?'climbed':''}" ${b.stamp>now?'disabled':''} aria-label="${b.name}，${b.minutes?duration(b.minutes):'暂无打卡'}"><span>${week[i]}</span><b>${Number(b.stamp.slice(-2))}</b></button>`).join('')}</div>
+   <a class="dailyStats" href="#reports"><div><small>攀岩次数</small><b>${visits}<em>次</em></b></div><div><small>总时长</small><b>${minutes>=60?Math.floor(minutes/60)+'<em>时</em>':''}${minutes<60||minutes%60?minutes%60+'<em>分</em>':''}</b></div><div><small>完攀 / 线路</small><b>${sent}<em>/</em>${lines}</b></div>${icon('next')}</a>
+   </div>
+  </section>
+  ${remind?`<button class="remind" data-op="profile">已记录 ${all.length} 次，给日记和照片做个备份吧 ${icon('next')}</button>`:''}
+  <div class="lowerGrid">
+   <section id="entries"><div class="jflex"><h2>${selected?pretty(selected):'最近打卡'}</h2>${selected?btn('recent','看全部'):`<a href="#reports">成长报告 ${icon('next')}</a>`}</div>
+    <div class="entries">${list.length?list.slice(0,limit).map(historyEntry).join(''):`<div class="firstLog"><img src="assets/kit.webp" alt=""><div><b>${selected?'这一天还没有打卡':'留下第一条攀岩记录'}</b><p>${selected?'补记这一天的攀岩时长。':'选好时长就能保存，线路和照片可以后补。'}</p>${btn('backfill',selected?'补记当天':'开始记录')}</div></div>`}</div>
+    ${list.length>limit?btn('more','显示更多记录','addLine'):''}
+   </section>
+   <aside class="sideLinks">
+    <a href="#team">${icon('team')}<div><b>和岩友一起坚持</b><small>分享本周进度，为彼此加油</small></div>${icon('next')}</a>
+    <button data-op="profile">${icon('user')}<div><b>本机档案与备份</b><small>${all.length?'已记 '+all.length+' 次 · ':''}仅存本机，记得导出备份</small></div>${icon('next')}</button>
+    <a href="#learn">${icon('book')}<div><b>抱石课堂</b><small>18 节动画课 · 从入门到进阶</small></div>${icon('next')}</a>
+   </aside>
+  </div>`
+ }
+ function view(page){
+  if(!device.ready)return `<h1>我的攀岩日记</h1><p>${esc(device.problem||'正在打开本机档案…')}</p>`
+  if(page==='team')return partners.view(sharedWeek(aggregate(read(),today(),0)))
+  if(page!=='reports')return diary()
+  const all=read(),now=today()
+  const r=report=aggregate(all,anchor,kind)
+  return `<div class="jflex logHead"><h1>成长报告</h1>${btn('new',plus+'记一次','btn hot')}</div>
   <div class="jflex periodHead"><div class="tabs">${periods.map((p,i)=>`<button data-op="period" data-index="${i}" aria-pressed="${i===kind}">${p}报</button>`).join('')}</div>
    <div class="dateNav">
    <button aria-label="上一${periods[kind]}" data-op="prev" ${r.from<='1900-01-01'?'disabled':''}>${icon('prev')}</button>
@@ -149,67 +178,162 @@ const journal=(()=>{
   <div class="stats">${r.metrics.map(([k,v])=>`<div><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>
   <p>${r.recap}</p></section>
   <section class="trend"><div class="jflex"><h2>${kind===2?'每月':'每日'}时长</h2><small id="barValue" aria-live="polite">点选柱形查看时长</small></div>${barsHtml(r.bars)}</section>
-  <div class="distGrid">${distribution('难度分布',r.grade)}${distribution('线路类型',r.style)}</div>
-  <small class="rule">每条线路记录计一次，同一条线多次尝试请填在「尝试次数」中。完攀率按完攀条数占所有线路记录的比例计算，未定级不计入最高等级。</small>`:
+  ${r.rows.length?`<div class="distGrid">${distribution('难度分布',r.grade)}${distribution('线路类型',r.style)}</div>
+  <small class="rule">每条线路记录计一次，同一条线多次尝试请填在「尝试次数」中。完攀率按完攀条数占所有线路记录的比例计算，未定级不计入最高等级。</small>`:'<p>编辑打卡添加线路后，就能看到难度分布和完攀率。</p>'}`:
   `<section class="blankLog"><img src="assets/kit.webp" alt=""><h2>${all.length?'这'+periods[kind]+'没有打卡记录':'记下你的第一条线'}</h2>
   <p>${all.length?'切换报告日期，或打开下方的全部记录。':'试了几次 V3 平衡线？记录这次攀岩，周报、月报和年报会自动生成。'}</p>
   ${all.length?btn('all','查看全部记录','btn dark'):btn('new','开始打卡','btn dark')}</section>`}
   ${all.length?`<section id="entries"><div class="jflex"><h2>打卡记录</h2><select aria-label="记录范围" id="scope"><option value="period">报告期内（${r.list.length}）</option><option value="all">全部记录（${all.length}）</option></select></div>
   <div class="entries">${r.list.map(historyEntry).join('')||'<p>此期间暂无记录。</p>'}</div></section>`:''}
-  <aside class="backups"><b>我的打卡数据</b><p>${accounts.user?'已登录账号的打卡保存在云端，可在其他设备登录后查看。':'访客打卡仅保存在当前浏览器。清除网站数据或更换设备前请导出备份。'}导入只添加新记录，已有记录不会被覆盖。</p>
-  ${all.length?btn('export','导出备份'):''}${btn('import','导入备份')}<input id="backupFile" type="file" accept=".json,application/json" hidden></aside>`
+  `
  }
  const choices=(items,value)=>items.map(s=>`<option ${s===value?'selected':''}>${s}</option>`).join('')
  function routeForm(r={grade:'未定级',style:'',tries:1,name:'',sent:false}){
-  const custom=r.style&&!styles.includes(r.style)
+  const custom=r.style&&(!styles.includes(r.style)||r.style==='自定义')
   return `<fieldset class="routeEdit"><div class="jflex"><b></b>${btn('remove','移除')}</div>
    <div class="fields"><label>难度<select name="grade">${choices(grades,r.grade)}</select></label>
    <label>类型<select name="style" required><option value="">选择类型</option>${choices(styles,custom?'自定义':r.style)}</select></label></div>
    <label ${custom?'':'hidden'}>自定义类型<input name="other" maxlength="24" ${custom?'required':''} value="${custom?esc(r.style):''}"></label>
    <label>线路名称或标记（选填）<input name="routeName" maxlength="60" placeholder="例如 3 号墙蓝点" value="${esc(r.name)}"></label>
-   <div class="fields"><label>尝试次数<input type="number" inputmode="numeric" name="tries" min="1" max="999" required value="${r.tries}"></label>
+   <div class="fields"><div class="tryField">尝试次数<div class="stepper"><button type="button" data-op="minus" aria-label="少一次">−</button><input aria-label="尝试次数" type="number" inputmode="numeric" name="tries" min="1" max="999" required value="${r.tries}"><button type="button" data-op="plus" aria-label="多一次">＋</button></div></div>
    <label>结果<select name="sent">${choices(['未完攀','完攀'],r.sent?'完攀':'未完攀')}</select></label></div></fieldset>`
  }
  function numberRoutes(){
   const sets=editor.querySelectorAll('.routeEdit')
   sets.forEach((el,i)=>{
    el.querySelector('b').textContent='线路 '+(i+1)
-   el.querySelector('button').hidden=sets.length===1
   })
  }
- let original=null
- function openEditor(item){
+
+ let original=null,pics=[],finishing=null,picking=false,locked=false
+ const urls=new Map()
+ function thumbs(ids,editable=false){
+  if(!ids?.length)return ''
+  return `<div class="thumbs">${ids.map((id,i)=>`<div><button type="button" data-op="photo" aria-label="查看照片 ${i+1}"><img data-src="${id}" alt="攀岩照片 ${i+1}"></button>${editable?`<button type="button" data-op="removePhoto" aria-label="移除照片 ${i+1}" data-index="${i}">${icon('close')}</button>`:''}</div>`).join('')}</div>`
+ }
+ function release(node){
+  for(const [img,url] of urls)if(!img.isConnected||node.contains(img)){
+   URL.revokeObjectURL(url)
+   urls.delete(img)
+  }
+ }
+ function paint(node){
+  node.querySelectorAll('img[data-src]').forEach(async img=>{
+   try{
+    const file=await device.photo(img.dataset.src)
+    if(!img.isConnected||!file)return
+    const url=URL.createObjectURL(file)
+    urls.set(img,url)
+    img.src=url
+   }catch{img.alt='照片不可用'}
+  })
+ }
+ function drawPics(){
+  const area=q('#pics')
+  release(area)
+  area.innerHTML=thumbs(pics,true)
+  paint(area)
+  q('#photoChoice').hidden=pics.length===4
+  q('#photoCount').textContent=pics.length+' / 4'
+ }
+ async function chooseImages(input){
+  if(!input.files.length||picking)return
+  const files=[...input.files]
+  input.value=''
+  const n=4-pics.length,alert=q('#sessionForm [role=alert]')
+  picking=true
+  input.disabled=true
+  alert.textContent='正在本机压缩照片…'
+  try{
+   for(const file of files.slice(0,n)){
+    const id=await device.addPhoto(file)
+    if(!input.isConnected)return
+    pics.push(id)
+   }
+   alert.textContent=files.length>n?'每次最多 4 张，只保留了前 4 张。':''
+  }catch(err){alert.textContent=err.message}
+  finally{
+   picking=false
+   input.disabled=false
+   if(input.isConnected)drawPics()
+  }
+ }
+ function quickRoutes(){
+  const list=[],seen=new Set()
+  for(const {grade,style} of [...sorted().slice(0,10).flatMap(s=>s.routes),{grade:'V3',style:'平衡线'},{grade:'V2',style:'技术线'},{grade:'V4',style:'力量线'}]){
+   const label=grade+' '+style
+   if(!seen.has(label)&&style!=='自定义'){
+    list.push(`<button type="button" data-op="quick" data-grade="${grade}" data-style="${esc(style)}">${esc(label)}</button>`)
+    seen.add(label)
+   }
+   if(list.length===3)break
+  }
+  return list.join('')
+ }
+ function unfinished(last){
+  const rows=last?.routes.filter(r=>!r.sent)||[]
+  if(!rows.length)return ''
+  return `<details class="retry"><summary>上次没爬完的线（${rows.length}）</summary><div class="chips">${rows.map(r=>`<button type="button" data-op="quick" data-grade="${r.grade}" data-style="${esc(r.style)}" data-mark="${esc(r.name)}">＋ ${r.grade} ${esc(r.style)} ${esc(r.name)}</button>`).join('')}</div></details>`
+ }
+ function openEditor(item=null,day=today(),start=0){
+  if(!device.ready)return toast(device.problem||'档案还在加载中')
   original=item
+  finishing=start
+  pics=[...item?.photos||[]]
+  const mins=item?.minutes??(start?Math.min(1440,Math.max(1,Math.round(elapsed()/60))):'')
+  const gym=item?.gym??sorted()[0]?.gym??''
   editor.innerHTML=`<form id="sessionForm">
-   <div class="jflex editBar"><h2 id="editTitle">${item?'编辑打卡':'记录攀岩'}</h2><button type="button" data-op="cancel" aria-label="取消">${icon('close')}</button></div>
+   <div class="jflex editBar"><h2 id="editTitle">${item?'编辑打卡':start?'结束计时':'记录攀岩'}</h2><button type="button" data-op="cancel" aria-label="取消">${icon('close')}</button></div>
    <div class="editBody">
-   <div class="fields"><label>攀岩日期<input name="date" type="date" required min="1900-01-01" max="${today()}" value="${item?.date||today()}"></label>
-   <label>时长（分钟）<input type="number" name="minutes" inputmode="numeric" required min="1" max="1440" placeholder="例如 90" value="${item?.minutes??''}"></label></div>
-   <div class="presets">${[60,90,120,150].map(v=>`<button type="button" data-min="${v}">${v} 分钟</button>`).join('')}</div>
-   <label>岩馆（选填）<input name="gym" maxlength="60" value="${esc(item?.gym||'')}"></label>
-   <div id="routes">${item?item.routes.map(routeForm).join(''):routeForm()}</div>
-   ${btn('add',plus+'再加一条线路','addLine')}
+   ${start?`<small>${elapsed()>86400?'计时超过一天，请核实时长。':''}保存后结束计时，取消可继续。</small>`:''}
+   <div class="fields"><label>攀岩日期<input name="date" type="date" required min="1900-01-01" max="${today()}" value="${item?.date||day}"></label>
+   <label>时长（分钟）<input type="number" name="minutes" inputmode="numeric" required min="1" max="1440" placeholder="例如 90" value="${mins}"></label></div>
+   <div class="presets">${[60,90,120,150].map(v=>`<button type="button" data-min="${v}" aria-pressed="${v===mins}">${v} 分钟</button>`).join('')}</div>
+   <label>岩馆（选填）<input name="gym" maxlength="60" placeholder="下次会自动填上" value="${esc(gym)}"></label>
+   <div class="extras"><b>线路（选填）</b><small>点一下快速添加</small></div>
+   <div class="chips">${quickRoutes()}</div>
+   ${!item&&day===today()?unfinished(sorted()[0]):''}
+   <div id="routes">${item?item.routes.map(routeForm).join(''):''}</div>
+   ${btn('add',plus+'添加线路','addLine')}
+   <div class="extras"><b>现场照片</b><small id="photoCount"></small></div>
+   <div id="pics"></div>
+   <label id="photoChoice">${icon('camera')} 添加照片<input type="file" id="pickPhotos" accept="image/*" multiple></label>
    <label>本次笔记（选填）<textarea name="note" maxlength="1000" rows="2" placeholder="哪里卡住了？下次想试什么解法？">${esc(item?.note||'')}</textarea></label>
    </div>
    <div class="editFoot"><div role="alert"></div><button type="submit" class="btn hot">${item?'保存修改':'保存打卡'}</button></div></form>`
+  drawPics()
   numberRoutes()
   editor.showModal()
   editor.scrollTop=0
  }
  function exitForm(){
   if(editor.open)editor.close()
+  release(editor)
   original=null
   editor.innerHTML=''
+  device.discardPhotos()
  }
+ editor.addEventListener('cancel',e=>{
+  e.preventDefault()
+  if(!locked)exitForm()
+ })
  function leave(){
-  exitForm()
-  preview.close()
+  if(editor.open&&!locked)exitForm()
+  if(identity.open)identity.close()
+  if(preview.open)preview.close()
   preview.replaceChildren()
+  release(q('#main'))
   report=null
  }
+ function mount(){
+  shownDate=today()
+  q('#profile').innerHTML=icon('user')+'<span>'+esc(device.profile?.name||'我')+'</span>'
+  tick()
+  paint(q('#main'))
+ }
  function refresh(){
-  if(!q('.journal'))return
-  q('.journal').innerHTML=view()
+  if(q('.journal,.teamPage'))render(false)
+  else mount()
  }
  async function saveSession(form){
   const value=(node,k)=>node.querySelector('[name="'+k+'"]').value.trim()
@@ -217,34 +341,43 @@ const journal=(()=>{
   const item={
    id:original?.id||crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
    date:get('date'),minutes:+get('minutes'),gym:get('gym'),note:get('note'),
-   routes:[...form.querySelectorAll('.routeEdit')].map(field=>{
+   photos:pics.slice(),routes:[...form.querySelectorAll('.routeEdit')].map(field=>{
     const v=k=>value(field,k)
     return {grade:v('grade'),style:v('style')==='自定义'?v('other'):v('style'),name:v('routeName'),tries:+v('tries'),sent:v('sent')==='完攀'}
    })
   }
   const fail=msg=>form.querySelector('[role=alert]').textContent=msg
-  if(!valid(item)||item.date>today())return fail('请检查日期、时长和每条线路的类型。')
+  if(item.date>today()||item.routes.some(r=>!r.style))return fail('请检查日期、时长和每条线路的类型。')
   try{
    const latest=read()
    if(original&&JSON.stringify(latest.find(r=>r.id===item.id))!==JSON.stringify(original))return fail('这条记录已在其他页面更改，请关闭并刷新后再编辑。')
+   if(finishing&&timer()!==finishing)return fail('计时已在其他页面更改，请重新打开打卡。')
    await write([item,...latest.filter(r=>r.id!==item.id)])
-  }catch(e){return fail(accounts.signed?e.message:'保存失败，请检查浏览器存储权限和剩余空间。')}
+  }catch(e){return fail(e.message)}
+  if(finishing&&timer()===finishing)set('timer',null)
+  finishing=null
+  selected=''
+  limit=5
   anchor=item.date
+  navigator.storage?.persist?.().catch(()=>{})
   exitForm()
-  refresh()
+  if(!q('.journal'))location.hash='home'
+  else refresh()
   window.scrollTo(0,0)
   toast('打卡已保存，报告已更新')
  }
  editor.addEventListener('submit',async e=>{
   e.preventDefault()
   const submit=e.target.querySelector('[type=submit]')
-  if(submit.disabled)return
+  if(submit.disabled||picking||locked)return
+  locked=true
   submit.disabled=true
   submit.textContent='保存中…'
   try{await saveSession(e.target)}
-  finally{submit.disabled=false;submit.textContent='保存打卡'}
+  finally{locked=false;submit.disabled=false;submit.textContent='保存打卡'}
  })
  editor.addEventListener('change',e=>{
+  if(e.target.id==='pickPhotos')return chooseImages(e.target)
   if(e.target.name!=='style')return
   const el=e.target.closest('fieldset').querySelector('[name=other]')
   el.required=e.target.value==='自定义'
@@ -259,45 +392,142 @@ const journal=(()=>{
   a.remove()
   setTimeout(()=>URL.revokeObjectURL(a.href),60000)
  }
- async function restore(file){
-  if(!file)return
-  const owner=accounts.user?.name
-  let backup
+
+ function profilePanel(){
+  const me=device.profile,profiles=device.profiles
+  identity.innerHTML=`<div class="jflex editBar"><h2 id="identityTitle">本机档案与备份</h2><button type="button" data-op="closeProfile" aria-label="关闭">${icon('close')}</button></div>
+   <div class="editBody">
+   <p>打卡和照片只存在这个浏览器。清除数据、换手机或换浏览器前，请先导出备份。</p>
+   <div class="profileList">${profiles.map(p=>`<button data-op="choose" data-user="${p.id}" aria-pressed="${me.id===p.id}">${esc(p.name)} ${me.id===p.id?icon('check'):''}</button>`).join('')}</div>
+   <div class="manage">${btn('rename','修改名字')}${profiles.length<10?btn('create','＋ 新建档案'):''}</div>
+   <form id="nameForm" hidden><label><span></span><input name="nick" required maxlength="24" autocomplete="off" placeholder="输入昵称"></label><button type="submit" class="btn dark">确定</button></form>
+   <small>本机最多 10 个档案。共用设备的人都能切换查看，无需密码。</small>
+   <div class="backupBlock"><b>${esc(me.name)} · ${read().length} 次打卡</b>
+   <p>备份包含本档案的打卡、笔记和照片，请妥善保存。可导入旧版 JSON，已存在的记录会跳过。周目标和岩友进度仅留在本机。</p>
+   <div class="jflex"><button class="btn dark" data-op="export" ${read().length?'':'disabled'}>导出备份</button>${btn('import','导入备份','btn pale')}</div>
+   <input id="backupFile" type="file" accept=".json,application/json" hidden></div>
+   <div class="offlineInfo"><b id="offlineStatus">${offline?'已可离线打开':'离线资源尚未就绪'}</b><p>可从浏览器菜单添加到主屏幕。请固定用同一入口记录，别用无痕模式。</p></div>
+   <div role="status" id="fileStatus"></div>
+   </div>`
+  if(!identity.open)identity.showModal()
+  identity.scrollTop=0
+ }
+ function offlineReady(){
+  offline=true
+  if(q('#offlineStatus'))q('#offlineStatus').textContent='已可离线打开'
+ }
+ async function changeProfile(op,value){
+  if(locked)return
+  locked=true
   try{
-   backup=JSON.parse(await file.text())
-   if(backup.format!==key||backup.records.some(r=>r.date>today()))throw Error()
-   checked(backup.records)
-  }catch{return alert('备份无法识别，请选择本站导出的 JSON 文件，并检查日期。')}
-  try{
-   if(accounts.user?.name!==owner)return
-   const all=read(),ids=new Set(all.map(s=>s.id))
-   const added=backup.records.filter(s=>!ids.has(s.id))
-   if(!added.length)return toast('没有需要添加的新记录')
-   if(!confirm('将添加 '+added.length+' 次打卡，跳过 '+(backup.records.length-added.length)+' 条已有记录。确认导入吗？'))return
-   await write([...added,...all])
-   anchor=added.map(s=>s.date).sort().pop()
+   await device[op](value)
+   selected=''
+   anchor=today()
+   limit=5
+   identity.close()
    refresh()
-   toast('已导入 '+added.length+' 次打卡')
-  }catch(e){alert(accounts.signed?e.message:'导入失败，请检查存储空间。')}
+   toast('档案已更新')
+  }catch(e){q('#fileStatus').textContent=e.message}
+  finally{locked=false}
+ }
+ identity.addEventListener('submit',e=>{
+  e.preventDefault()
+  changeProfile(e.target.dataset.mode,e.target.elements.nick.value)
+ })
+ async function backup(file){
+  if(locked)return
+  const status=q('#fileStatus')
+  locked=true
+  try{
+   if(file){
+    status.textContent='正在检查备份…'
+    const info=await device.preview(file)
+    if(!info.added){status.textContent='没有需要添加的新记录。';return}
+    if(!confirm('将备份中的 '+info.added+' 次打卡添加到「'+device.profile.name+'」，跳过 '+(info.count-info.added)+' 条已有记录。确认导入？')){
+     status.textContent='已取消导入。'
+     return
+    }
+    await device.restore(info)
+    identity.close()
+    refresh()
+    toast('已导入 '+info.added+' 次打卡')
+   }else{
+    status.textContent='正在打包本机记录…'
+    download(await device.backup(),'目标V18-'+device.profile.name.replace(/[^\p{L}\p{N}_-]/gu,'_')+'-'+today()+'.json')
+    set('backup',Date.now())
+    q('.remind')?.remove()
+    status.textContent='备份已生成，请确认文件保存成功。'
+   }
+  }catch(err){status.textContent=err.message}
+  finally{locked=false}
  }
  function showHistory(scope){
-  const list=scope==='all'?read().sort((a,b)=>b.date.localeCompare(a.date)):report.list
+  const list=scope==='all'?sorted():report.list
   q('#scope').value=scope
-  q('.entries').innerHTML=list.map(historyEntry).join('')||'<p>此期间暂无记录。</p>'
+  const entries=q('.entries')
+  release(entries)
+  entries.innerHTML=list.map(historyEntry).join('')||'<p>此期间暂无记录。</p>'
+  paint(entries)
  }
  document.addEventListener('change',e=>{
   const el=e.target
-  if(el.id==='backupFile'){restore(el.files[0]);el.value=''}
+  if(el.id==='backupFile'&&el.files.length){backup(el.files[0]);el.value=''}
   if(el.id==='scope')showHistory(el.value)
-  if(el.id==='jump'&&validDate(el.value)&&el.value<=today()){anchor=el.value;refresh()}
+  if(el.id==='goal'){set('goal',el.value);refresh()}
+  if(el.id==='jump'&&el.validity.valid&&el.value&&el.value<=today()){anchor=el.value;refresh()}
+ })
+ editor.addEventListener('input',e=>{
+  if(e.target.name==='minutes')editor.querySelectorAll('[data-min]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.min===e.target.value))
  })
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-op],[data-min]')
-  if(!b)return
-  if(b.dataset.min){q('#sessionForm [name=minutes]').value=b.dataset.min;return}
+  if(!b||locked)return
+  if(b.dataset.min){
+   const field=q('#sessionForm [name=minutes]')
+   field.value=b.dataset.min
+   field.dispatchEvent(new Event('input',{bubbles:true}))
+   return
+  }
+  if(!device.ready)return toast(device.problem||'正在打开档案')
   const id=b.parentElement.dataset.id
   switch(b.dataset.op){
-   case 'new': openEditor(null);break
+   case 'profile':profilePanel();break
+   case 'closeProfile':identity.close();break
+   case 'choose':changeProfile('select',b.dataset.user);break
+   case 'rename':case 'create':{
+    const form=q('#nameForm'),rename=b.dataset.op==='rename'
+    form.hidden=false
+    form.dataset.mode=b.dataset.op
+    form.querySelector('span').textContent=rename?'修改档案名':'新建本机档案'
+    form.elements.nick.value=rename?device.profile.name:''
+    form.elements.nick.focus()
+    form.elements.nick.select()
+    break
+   }
+   case 'recent':selected='';refresh();break
+   case 'day':
+    selected=selected===b.dataset.day?'':b.dataset.day
+    refresh()
+    if(selected&&!read().some(r=>r.date===selected))openEditor(null,selected)
+    else if(selected)q('#entries').scrollIntoView({block:'nearest'})
+    break
+   case 'more':limit+=10;refresh();break
+   case 'time':if(!timer())set('timer',Date.now());refresh();break
+   case 'reset':if(confirm('确定放弃这次计时？')){set('timer',null);refresh()}break
+   case 'backfill':if(timer()&&!selected)openEditor(null,writeDate(new Date(timer())),timer());else openEditor(null,selected||today());break
+   case 'new':case 'finish':
+    if(timer())openEditor(null,writeDate(new Date(timer())),timer())
+    else openEditor()
+    break
+   case 'removePhoto':if(!picking){pics.splice(+b.dataset.index,1);drawPics()}break
+   case 'photo':{
+    const img=b.querySelector('img')
+    if(!img.src)return
+    preview.innerHTML=`<div class="jflex"><b>攀岩照片</b><button type="button" data-op="closePoster" aria-label="关闭">${icon('close')}</button></div><img alt="攀岩照片">`
+    preview.querySelector('img').src=img.src
+    preview.showModal()
+    break
+   }
    case 'edit': {
     const item=read().find(r=>r.id===id)
     if(item)openEditor(item)
@@ -305,7 +535,7 @@ const journal=(()=>{
     break
    }
    case 'delete': {
-    const scope=q('#scope').value
+    const scope=q('#scope')?.value
     const item=read().find(r=>r.id===id)
     if(!item)return refresh()
     if(!confirm('删除 '+pretty(item.date)+' 的这次打卡及其中的 '+item.routes.length+' 条线路？'))return
@@ -320,8 +550,14 @@ const journal=(()=>{
     break
    }
    case 'cancel': exitForm();break
+   case 'plus':case 'minus':{
+    const field=b.parentElement.querySelector('input')
+    field.value=Math.max(1,Math.min(999,Number(field.value)+(b.dataset.op==='plus'?1:-1)))
+    break
+   }
+   case 'quick':
    case 'add':
-    q('#routes').insertAdjacentHTML('beforeend',routeForm())
+    q('#routes').insertAdjacentHTML('beforeend',routeForm(b.dataset.grade?{grade:b.dataset.grade,style:b.dataset.style,tries:1,sent:false,name:b.dataset.mark||''}:undefined))
     numberRoutes()
     q('#routes').lastElementChild.scrollIntoView({block:'center'})
     break
@@ -341,13 +577,36 @@ const journal=(()=>{
     break
    }
    case 'all':showHistory('all');q('#entries').scrollIntoView();break
+
    case 'import':q('#backupFile').click();break
-   case 'export':download(new Blob([JSON.stringify({format:key,records:read()},null,2)],{type:'application/json'}),'目标V18-打卡备份-'+today()+'.json');break
+   case 'export':backup();break
    case 'poster':poster(report);break
    case 'closePoster':preview.close();break
   }
  })
- window.addEventListener('storage',e=>{if(e.key===key||e.key===null)refresh()})
+ async function sync(){
+  if(!loaded||locked||q('dialog[open]'))return
+  if(hasChanges){
+   hasChanges=false
+   try{await device.reload()}catch(e){toast(e.message);return}
+   refresh()
+  }else if(shownDate!==today()){
+   anchor=today()
+   refresh()
+  }
+ }
+ async function start(){
+  try{sessionStorage.removeItem('v18.session')}catch{}
+  await device.init()
+  loaded=true
+  refresh()
+  device.onchange=()=>{hasChanges=true;sync()}
+  window.addEventListener('storage',e=>{
+   if(device.ready&&(e.key===pref('timer')||e.key===pref('goal'))&&!editor.open&&!identity.open&&!preview.open)refresh()
+  })
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+  setInterval(()=>{if(!document.hidden){tick();sync()}},1000)
+ }
  // The share card intentionally omits gym names, route names and notes.
  function poster(r){
   const canvas=document.createElement('canvas')
@@ -389,7 +648,7 @@ const journal=(()=>{
    }
   })
   text('常练类型',32,590,17)
-  text(r.style.slice(0,3).map(g=>g.name+' '+g.count+' 条').join('   '),32,624,18,navy,600,464)
+  text(r.style.slice(0,3).map(g=>g.name+' '+g.count+' 条').join('   ')||'暂未记录线路',32,624,18,navy,600,464)
   text('共 '+r.attempts+' 次尝试',32,671,16,'#546584',500)
   text('目标V18   /   室内抱石',342,671,15,navy,700,170)
   const image=canvas.toDataURL('image/png')
@@ -398,5 +657,5 @@ const journal=(()=>{
   preview.showModal()
   preview.scrollTop=0
  }
- return {view,leave,refresh,migrate}
+ return {view,leave,refresh,start,mount,offlineReady}
 })()

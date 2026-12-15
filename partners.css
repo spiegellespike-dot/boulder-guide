@@ -1,0 +1,44 @@
+.teamIntro,.teamBoard h2,.teamIdentity,.teamProgress>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.teamIntro{margin-bottom:18px}
+.teamIntro img{width:min(30%,166px);height:125px;object-fit:contain}
+.teamPage p{font-size:.91rem;color:#52627c;margin:8px 0 0;line-height:1.65}
+.teamPage h2{font-size:1.25rem;margin:0}
+.teamBoard,.teamForms form{border-radius:24px;padding:24px;min-width:0}
+.teamBoard{background:#f2f6fd;font-variant-numeric:tabular-nums}
+.teamBoard h2 small{color:#52627c;font-size:.9rem;font-weight:500}
+.teamBoard ul{list-style:none;padding:0;margin:16px 0 0}
+.teamRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,1fr) 1.55fr;align-items:center;gap:16px;padding:15px 18px;background:white;border-radius:17px}
+.teamRow+.teamRow{margin-top:8px}
+.teamIdentity strong,.teamStats{overflow-wrap:anywhere}
+.teamIdentity button{flex:none;min-height:44px;min-width:44px;color:#52627c;font-size:.84rem}
+.teamProgress{font-size:.9rem}
+.teamProgress span{color:#197461;font-weight:600;font-size:.8rem}
+.teamTrack{height:7px;margin-top:7px;background:#e8edf7;border-radius:10px;overflow:hidden}
+.teamTrack i{display:block;height:100%;background:#3458a4;border-radius:inherit}
+.teamStats{text-align:right;font-size:.9rem}
+.teamSelf{background:linear-gradient(110deg,#14213f,#284679);color:white}
+.teamSelf .teamTrack{background:#ffffff3b}
+.teamSelf .teamTrack i{background:var(--orange)}
+.teamSelf .teamProgress span{color:#ffcfab}
+.teamBoard p{margin-top:16px}
+.teamForms{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.teamForms form{border:1px solid #dce3ed;display:flex;flex-direction:column;gap:14px}
+.teamForms input,.teamForms textarea{font:inherit;font-size:16px;width:100%;padding:11px;border-radius:12px;border:1px solid #c7d1e0;margin:0}
+.teamForms textarea[readonly]{background:#f4f7fc;border-color:transparent;font-size:.94rem;color:#354661}
+.teamForms p{margin:0}
+.teamForms .btn{margin-top:auto}
+.teamPage .teamPrivacy{margin:20px 8px}
+@media(max-width:800px){
+ .teamRow{grid-template-columns:minmax(0,1fr) minmax(98px,40%);gap:7px 14px;padding:14px}
+ .teamStats{grid-column:1/-1;text-align:left}
+ .teamBoard,.teamForms form{padding:18px}
+}
+@media(max-width:680px){
+ .teamIntro img{height:90px}
+ .teamIntro p,.teamStats{font-size:.84rem}
+ .teamForms{grid-template-columns:minmax(0,1fr)}
+ .teamBoard{padding:16px 12px}
+ .teamBoard h2,.teamBoard p{padding:0 4px}
+ .teamIdentity{flex-wrap:wrap;gap:0 6px;justify-content:flex-start}
+ .teamForms textarea[readonly]{min-height:9.5em}
+}

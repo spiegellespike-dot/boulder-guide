@@ -1,6 +1,13 @@
 const $ = s => document.querySelector(s)
-const main = $('#main'), finder = $('#finder'), input = $('input')
+const main = $('#main'), finder = $('#finder'), input = $('#finder input')
 const icons={
+ journal:'<rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 2v4m8-4v4M4 9h16M9 15l2 2 4-4"/>',
+ graph:'<path d="M4 4v16h16M9 15v-4m5 4V5m5 10V8"/>',
+ team:'<circle cx="9" cy="8" r="4"/><path d="M2 20v-1a7 6 0 0 1 14 0v1m0-16a4 4 0 0 1 0 8m2 2q4 1 4 6"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ clock:'<circle cx="12" cy="13.5" r="8.5"/><path d="M10 2h4m-2 0v3m7 2 1.5-1.5M12 9v5l3 1"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
+ camera:'<path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 1-2Z"/><circle cx="12" cy="13" r="4"/>',
  search:'<circle cx="10.6" cy="10.6" r="7.6"/><path d="m16.4 16.4 5 5"/>',
  bookmark:'<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1Z"/>',
  menu:'<path d="M3 8h18M3 16h18"/>',close:'<path d="m5 5 14 14M19 5 5 19"/>',
@@ -11,6 +18,7 @@ const icons={
  play:'<path d="M6 4.8q0-2.3 2.1-1l12 7q2 1.2 0 2.4l-12 7Q6 21.5 6 19.2Z" fill="currentColor" stroke="none"/>'
 }
 const icon = key=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${icons[key]}</svg>`
+$('.dock').innerHTML=[['home','journal','日记'],['reports','graph','报告'],null,['team','team','岩友'],['learn','book','课堂']].map(v=>v?'<a href="#'+v[0]+'">'+icon(v[1])+v[2]+'</a>':'<button data-op="new" aria-label="记一次攀岩">'+icon('plus')+'</button>').join('')
 $('#search').innerHTML=icon('search')
 $('#saved').innerHTML=icon('bookmark')+'<span>我的收藏</span>'
 $('#close').innerHTML=icon('close')
@@ -147,18 +155,16 @@ function safety(){
  <a href="https://www.climbstrong.com/resource-posts/boulder-strength-skill-sessions">Climb Strong · 分项练习与复盘</a></div>`
 }
 
-function menu(open){
- $('#nav').classList.toggle('open',open)
- $('#menu').setAttribute('aria-expanded',open)
- $('#menu').setAttribute('aria-label',open?'关闭导航':'展开导航')
- $('#menu').innerHTML=icon(open?'close':'menu')
-}
 function render(reset=true){
+ journal.leave()
  const [page,arg]=location.hash.slice(1).split('/')
  if(page==='library'&&reset) filter=levels[+arg]?+arg:-1
  let html='',cls='wrap page narrow'
  switch(page){
- case 'log': cls='wrap page journal';html=journal.view();break
+ case 'reports':case 'team':case 'log':case 'home':case '':
+ cls=page==='team'?'wrap page narrow teamPage':'wrap page journal'+(page==='reports'?'':' diary')
+ html=journal.view(page)
+ break
  case 'library':
  cls='wrap page'
  html=intro('课程库','18 节室内抱石课，按阶段选择你的练习。')+tabs('filter',filter)+grid(courses.filter(c=>filter<0||c.level===filter))
@@ -172,17 +178,16 @@ function render(reset=true){
  case 'lesson': html=courses[+arg-1]?lesson(courses[+arg-1]):path();break
  case 'path': html=path();break
  case 'safety': html=safety();break
- default: cls='';html=home()
+ default: cls='';html='<div class="learning"><a href="#library">课程库</a><a href="#path">学习路线</a><a href="#plan">训练计划</a><a href="#terms">抱石词典</a></div>'+home()
  }
  main.className=cls
- if(page!=='log') journal.leave()
  main.innerHTML=html
+ journal.mount()
  demos.bind()
  document.querySelectorAll('[data-note]').forEach(el=>el.value=state.notes[el.dataset.note]||'')
- const active=['lesson','path'].includes(page)?'library':page||'home'
+ const active=['','home','log'].includes(page)?'home':['reports','team','saved'].includes(page)?page:'learn'
  document.querySelectorAll('nav a,#saved').forEach(el=>el.classList.toggle('active',el.hash==='#'+active))
- document.title=cls?main.querySelector('h1').textContent+' · 目标V18':'目标V18 · 室内抱石，从入门到精通'
- menu(false)
+ document.title=(active==='home'?'攀岩日记':main.querySelector('h1')?.textContent||'抱石课堂')+' · 目标V18'
  if(reset){window.scrollTo(0,0);main.focus({preventScroll:true})}
 }
 function results(){
@@ -207,8 +212,6 @@ main.addEventListener('touchend',e=>{
 document.addEventListener('click',e=>{
  const b=e.target.closest('button')
  if(e.target.closest('a')||e.target===finder)finder.close()
- if(b?.id==='menu'){menu(!$('#nav').classList.contains('open'));return}
- menu(false)
  if(!b)return
  const d=b.dataset
  if('answer' in d){
@@ -248,7 +251,9 @@ main.addEventListener('input',e=>{
  if(d.note){state.notes[d.note]=e.target.value;save()}
 })
 input.addEventListener('input',results)
-document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
 window.addEventListener('hashchange',()=>render())
 render()
-accounts.start()
+journal.start()
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+ navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>journal.offlineReady()).catch(()=>{})
+}

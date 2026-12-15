@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "目标V18 · 抱石日记",
+  "short_name": "目标V18",
+  "description": "记录攀岩时长、线路和照片，回顾每周进步，随时查阅抱石教程。",
+  "lang": "zh-CN",
+  "scope": "./",
+  "start_url": "./?v=5#home",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {"src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "./assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
