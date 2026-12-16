@@ -1,6 +1,9 @@
 const $ = s => document.querySelector(s)
 const main = $('#main'), finder = $('#finder'), input = $('#finder input')
 const icons={
+ home:'<path d="M3 10 12 3l9 7v9a2 2 0 0 1-2 2h-5v-7h-4v7H5a2 2 0 0 1-2-2z"/>',
+ share:'<path d="M7 7 12 2l5 5M12 3v12M6 10H4v9q0 2 2 2h12q2 0 2-2v-9h-2"/>',
+ cloud:'<path d="M6 18a5 5 0 1 1 0-10 7 7 0 0 1 13 2 4 4 0 1 1 0 8z"/>',
  journal:'<rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 2v4m8-4v4M4 9h16M9 15l2 2 4-4"/>',
  graph:'<path d="M4 4v16h16M9 15v-4m5 4V5m5 10V8"/>',
  team:'<circle cx="9" cy="8" r="4"/><path d="M2 20v-1a7 6 0 0 1 14 0v1m0-16a4 4 0 0 1 0 8m2 2q4 1 4 6"/>',
@@ -18,7 +21,7 @@ const icons={
  play:'<path d="M6 4.8q0-2.3 2.1-1l12 7q2 1.2 0 2.4l-12 7Q6 21.5 6 19.2Z" fill="currentColor" stroke="none"/>'
 }
 const icon = key=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${icons[key]}</svg>`
-$('.dock').innerHTML=[['home','journal','日记'],['reports','graph','报告'],null,['team','team','岩友'],['learn','book','课堂']].map(v=>v?'<a href="#'+v[0]+'">'+icon(v[1])+v[2]+'</a>':'<button data-op="new" aria-label="记一次攀岩">'+icon('plus')+'</button>').join('')
+$('.dock').innerHTML=[['home','home','首页'],['circle','team','朋友圈'],null,['learn','book','课堂'],['me','user','我的']].map(v=>v?'<a href="#'+v[0]+'">'+icon(v[1])+v[2]+'</a>':'<button data-op="new" aria-label="记一次攀岩">'+icon('plus')+'</button>').join('')
 $('#search').innerHTML=icon('search')
 $('#saved').innerHTML=icon('bookmark')+'<span>我的收藏</span>'
 $('#close').innerHTML=icon('close')
@@ -46,10 +49,24 @@ const plans=[
 let state={saved:[],done:[],tasks:[],notes:{}}
 try{Object.assign(state,JSON.parse(localStorage.getItem('yanxu-v1')))}catch{}
 let toastTimer
-function toast(msg){
- $('#toast').textContent=msg
+function toast(msg,shareId){
+ const box=$('#toast')
+ box.textContent=msg
+ if(shareId){
+  const id=device.profile.id,uid=cloud.member()?.uid
+  const action=document.createElement('button')
+  action.type='button'
+  action.textContent='分享到朋友圈'
+  action.onclick=()=>{
+   box.replaceChildren()
+   if(id!==device.profile.id||uid!==cloud.member()?.uid)return
+   const item=device.records.find(s=>s.id===shareId)
+   if(item)circle.compose(item)
+  }
+  box.append(action)
+ }
  clearTimeout(toastTimer)
- toastTimer=setTimeout(()=>$('#toast').textContent='',1900)
+ toastTimer=setTimeout(()=>box.replaceChildren(),shareId?4600:1900)
 }
 function save(){
  try{localStorage.setItem('yanxu-v1',JSON.stringify(state))}
@@ -155,14 +172,21 @@ function safety(){
  <a href="https://www.climbstrong.com/resource-posts/boulder-strength-skill-sessions">Climb Strong · 分项练习与复盘</a></div>`
 }
 
+let circleIdentity
 function render(reset=true){
+ circle.leave()
  journal.leave()
+ circleIdentity=cloud.member()?.uid
  const [page,arg]=location.hash.slice(1).split('/')
  if(page==='library'&&reset) filter=levels[+arg]?+arg:-1
  let html='',cls='wrap page narrow'
  switch(page){
- case 'reports':case 'team':case 'log':case 'home':case '':
- cls=page==='team'?'wrap page narrow teamPage':'wrap page journal'+(page==='reports'?'':' diary')
+ case 'team':case 'circle':
+ cls='wrap page circlePage'
+ html=circle.view()
+ break
+ case 'me':case 'reports':case 'log':case 'home':case '':
+ cls='wrap page journal '+(page==='reports'?'reportPage':page==='me'?'mePage':'diary')
  html=journal.view(page)
  break
  case 'library':
@@ -183,10 +207,16 @@ function render(reset=true){
  main.className=cls
  main.innerHTML=html
  journal.mount()
+ if(main.classList.contains('circlePage'))circle.mount()
  demos.bind()
  document.querySelectorAll('[data-note]').forEach(el=>el.value=state.notes[el.dataset.note]||'')
- const active=['','home','log'].includes(page)?'home':['reports','team','saved'].includes(page)?page:'learn'
- document.querySelectorAll('nav a,#saved').forEach(el=>el.classList.toggle('active',el.hash==='#'+active))
+ const active=['','home','log'].includes(page)?'home':['team','circle'].includes(page)?'circle':['me','reports'].includes(page)?'me':'learn'
+ document.querySelectorAll('nav a,#saved').forEach(el=>{
+  const here=el.hash==='#'+active||(el.id==='saved'&&page==='saved')
+  el.classList.toggle('active',here)
+  if(here)el.setAttribute('aria-current','page')
+  else el.removeAttribute('aria-current')
+ })
  document.title=(active==='home'?'攀岩日记':main.querySelector('h1')?.textContent||'抱石课堂')+' · 目标V18'
  if(reset){window.scrollTo(0,0);main.focus({preventScroll:true})}
 }
@@ -251,7 +281,19 @@ main.addEventListener('input',e=>{
  if(d.note){state.notes[d.note]=e.target.value;save()}
 })
 input.addEventListener('input',results)
-window.addEventListener('hashchange',()=>render())
+window.addEventListener('v18-session',()=>{
+ if(circleIdentity===cloud.member()?.uid)return
+ circleIdentity=cloud.member()?.uid
+ if(main.classList.contains('circlePage'))render(false)
+ else {
+  circle.leave()
+  journal.mount()
+ }
+})
+window.addEventListener('hashchange',()=>{
+ if(location.hash!=='#home')$('#toast').replaceChildren()
+ render()
+})
 render()
 journal.start()
 if('serviceWorker' in navigator&&location.protocol!=='file:'){

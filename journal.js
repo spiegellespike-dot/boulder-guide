@@ -92,8 +92,33 @@ const journal=(()=>{
   output.textContent=[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(pad).join(':')
  }
  let selected='',limit=5,offline=false,hasChanges=false,loaded=false,shownDate=''
- function sharedWeek(r){
-  return {...device.profile,from:r.from,to:r.to,days:r.bars.filter(b=>b.minutes>0).length,visits:r.list.length,minutes:r.minutes,sent:r.rows.filter(row=>row.sent).length,lines:r.rows.length,goal:goal()}
+ function heatPreview(all,now){
+  const start=shift(now,-mondayIndex(now)-13*7),daily=new Map()
+  for(const s of all){
+   if(s.date>=start&&s.date<=now)daily.set(s.date,(daily.get(s.date)||0)+s.minutes)
+  }
+  const cells=Array.from({length:98},(_,i)=>{
+   const date=shift(start,i),color=heatmap.colors[heatmap.level(daily.get(date)||0)]
+   return `<i style="background:${date>now?'transparent':color}"></i>`
+  }).join('')
+  return `<a href="#me" class="heatPreview">
+   <div><b>攀岩热力图</b><small>近 14 周 · 攀岩 ${daily.size} 天</small></div>
+   <span aria-hidden="true">${cells}</span>${icon('next')}</a>`
+ }
+ let savedDay
+ function myPage(){
+  const all=read(),me=cloud.member(),focus=savedDay
+  savedDay=null
+  return `<div class="myIntro"><div><h1>我的攀岩</h1>
+   <small>${esc(device.profile.name)} · 累计打卡 ${all.length} 次</small></div>
+   ${btn('profile',icon('user')+'切换档案','profileLink')}</div>
+   ${heatmap.view(all,today(),null,focus)}
+   <section class="sideLinks meLinks">
+    <a href="#reports">${icon('graph')}<div><b>成长报告</b><small>周报、月报、年报和全部记录</small></div>${icon('next')}</a>
+    ${cloud.enabled?`<button data-cloud="open">${icon('cloud')}<div><b>${me?'@'+esc(me.name):'登录或注册'}</b><small data-sync-status>${esc(cloud.brief())}</small></div>${icon('next')}</button>`:''}
+    <button data-op="profile">${icon('journal')}<div><b>档案与备份</b><small>本机档案、导入和导出打卡</small></div>${icon('next')}</button>
+    <a href="#saved">${icon('bookmark')}<div><b>课程收藏</b><small>已学完 ${state.done.length} / 18 节</small></div>${icon('next')}</a>
+   </section>`
  }
  const btn=(op,label,cls='')=>`<button type="button" class="${cls}" data-op="${op}">${label}</button>`
  const plus='<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
@@ -117,56 +142,59 @@ const journal=(()=>{
    ${item.routes.map(r=>`<div class="routeLine"><b>${r.grade}</b><span>${esc(r.style)}${r.name?`<small>${esc(r.name)}</small>`:''}</span><small>${r.tries} 次</small><em class="${r.sent?'sent':''}">${r.sent?'完攀':'未完攀'}</em></div>`).join('')}
    ${item.note?`<p class="note">${esc(item.note)}</p>`:''}
    ${thumbs(item.photos)}
-   <div class="rowActions" data-id="${item.id}">${btn('edit','编辑')}${btn('delete','删除')}</div>
+   <div class="rowActions" data-id="${item.id}">${btn('share',icon('share')+'分享到朋友圈')}${btn('edit','编辑')}${btn('delete','删除')}</div>
   </section>`
  }
 
  function diary(){
   const now=today(),all=sorted(),weekData=aggregate(all,now,0)
-  const {days,visits,minutes,sent,lines}=sharedWeek(weekData)
+  const {minutes}=weekData,days=weekData.bars.filter(b=>b.minutes>0).length
+  const visits=weekData.list.length,sent=weekData.rows.filter(r=>r.sent).length,lines=weekData.rows.length
   const here=weekData.bars[mondayIndex(now)].minutes
   if(!weekData.bars.some(b=>b.stamp===selected))selected=''
   const list=selected?all.filter(s=>s.date===selected):all
   const running=timer()
   const streak=days>=goal()
   const remind=all.length>=5&&Date.now()-Number(val('backup'))>30*86400000
-  return `<section class="welcome">
-   <img src="assets/intro.webp" alt="" fetchpriority="high">
+  return `<div class="dailyGrid"><section class="welcome">
+   <img src="assets/${here?'flow':'intro'}.webp" alt="" fetchpriority="high">
    <div class="todayDate">${Number(now.slice(5,7))} 月 ${Number(now.slice(-2))} 日<span>星期${week[mondayIndex(now)]}</span></div>
-   <h1>${running?'攀岩计时中':here?'今天已打卡':'今天，爬了吗'}<i>${running||here?'。':'？'}</i></h1>
-   <p>${running?'<time id="elapsed"></time>':here?'今天共爬了 '+duration(here):'记下今天的每一次尝试。'}</p>
+   <h1>${running?'攀岩计时中':here?'今天已打卡':'今天爬了吗'}<i>${running||here?'。':'？'}</i></h1>
+   <p>${running?'<time id="elapsed"></time>':here?'今天共爬了 '+duration(here):all.length?'累计打卡 '+all.length+' 次 · '+duration(total(all,'minutes')):'从第一条线开始记录。'}</p>
    <div class="dailyActions">${running?btn('finish',icon('check')+'结束打卡','btn hot')+btn('reset','放弃计时','btn pale'):btn('new',plus+'记一次','btn hot')+btn('time',icon('clock')+'开始计时','btn pale')}</div>
   </section>
-  ${cloud.enabled?'<button type="button" class="quickSync" data-cloud="open"><span>'+ (device.link?'云同步':'登录与云同步')+'</span><small data-sync-status>'+esc(cloud.brief())+'</small>'+icon('next')+'</button>':''}
-  ${device.legacyIssue?`<p role="alert">${esc(device.legacyIssue)}</p>`:''}
   <section class="weekPanel">
-   <div class="jflex"><h2>这一周</h2><label class="goal ${streak?'met':''}">${streak?'已达标 · ':''}目标 ${days} / ${goal()} 天
+   <div class="jflex"><h2>本周攀岩</h2><label class="goal ${streak?'met':''}">${streak?'已达标 · ':''}目标 ${days} / ${goal()} 天
     <select id="goal" aria-label="每周攀岩目标天数">${week.map((_,i)=>`<option value="${i+1}" ${i+1===goal()?'selected':''}>每周 ${i+1} 天</option>`).join('')}</select></label></div>
    <div class="weekInside">
    <div class="calendar">${weekData.bars.map((b,i)=>`<button type="button" data-op="day" data-day="${b.stamp}" aria-pressed="${selected===b.stamp}" class="${b.stamp===now?'now ':''}${b.minutes?'climbed':''}" ${b.stamp>now?'disabled':''} aria-label="${b.name}，${b.minutes?duration(b.minutes):'暂无打卡'}"><span>${week[i]}</span><b>${Number(b.stamp.slice(-2))}</b></button>`).join('')}</div>
    <a class="dailyStats" href="#reports"><div><small>攀岩次数</small><b>${visits}<em>次</em></b></div><div><small>总时长</small><b>${minutes>=60?Math.floor(minutes/60)+'<em>时</em>':''}${minutes<60||minutes%60?minutes%60+'<em>分</em>':''}</b></div><div><small>完攀 / 线路</small><b>${sent}<em>/</em>${lines}</b></div>${icon('next')}</a>
    </div>
-  </section>
+  </section></div>
+  ${device.legacyIssue?`<p role="alert">${esc(device.legacyIssue)}</p>`:''}
   ${remind?`<button class="remind" data-op="profile">已记录 ${all.length} 次，给日记和照片做个备份吧 ${icon('next')}</button>`:''}
   <div class="lowerGrid">
    <section id="entries"><div class="jflex"><h2>${selected?pretty(selected):'最近打卡'}</h2>${selected?btn('recent','看全部'):`<a href="#reports">成长报告 ${icon('next')}</a>`}</div>
     <div class="entries">${list.length?list.slice(0,limit).map(historyEntry).join(''):`<div class="firstLog"><img src="assets/kit.webp" alt=""><div><b>${selected?'这一天还没有打卡':'留下第一条攀岩记录'}</b><p>${selected?'补记这一天的攀岩时长。':'选好时长就能保存，线路和照片可以后补。'}</p>${btn('backfill',selected?'补记当天':'开始记录')}</div></div>`}</div>
     ${list.length>limit?btn('more','显示更多记录','addLine'):''}
    </section>
-   <aside class="sideLinks">
-    <a href="#team">${icon('team')}<div><b>和岩友一起坚持</b><small>分享本周进度，为彼此加油</small></div>${icon('next')}</a>
-    <button data-op="profile">${icon('user')}<div><b>${cloud.enabled?'档案与云同步':'本机档案与备份'}</b><small>${all.length?'已记 '+all.length+' 次 · ':''}<span data-sync-status>${esc(cloud.brief())}</span></small></div>${icon('next')}</button>
-    <a href="#learn">${icon('book')}<div><b>抱石课堂</b><small>18 节动画课 · 从入门到进阶</small></div>${icon('next')}</a>
+   <aside class="homeAside">
+    ${heatPreview(all,now)}
+    <div class="sideLinks">
+    <a href="#circle">${icon('team')}<div><b>朋友圈</b><small>和岩友分享照片与近况</small></div>${icon('next')}</a>
+    <button data-op="profile">${icon('cloud')}<div><b>档案与备份</b><small data-sync-status>${esc(cloud.brief())}</small></div>${icon('next')}</button>
+    <a href="#learn">${icon('book')}<div><b>抱石课堂</b><small>18 节分级动画课</small></div>${icon('next')}</a>
+    </div>
    </aside>
   </div>`
  }
  function view(page){
   if(!device.ready)return `<h1>我的攀岩日记</h1><p>${esc(device.problem||'正在打开本机档案…')}</p>`
-  if(page==='team')return partners.view(sharedWeek(aggregate(read(),today(),0)))
+  if(page==='me')return myPage()
   if(page!=='reports')return diary()
   const all=read(),now=today()
   const r=report=aggregate(all,anchor,kind)
-  return `<div class="jflex logHead"><h1>成长报告</h1>${btn('new',plus+'记一次','btn hot')}</div>
+  return `<a href="#me" class="backMe">${icon('prev')} 我的攀岩</a><div class="jflex logHead"><h1>成长报告</h1>${btn('new',plus+'记一次','btn hot')}</div>
   <div class="jflex periodHead"><div class="tabs">${periods.map((p,i)=>`<button data-op="period" data-index="${i}" aria-pressed="${i===kind}">${p}报</button>`).join('')}</div>
    <div class="dateNav">
    <button aria-label="上一${periods[kind]}" data-op="prev" ${r.from<='1900-01-01'?'disabled':''}>${icon('prev')}</button>
@@ -184,6 +212,7 @@ const journal=(()=>{
   `<section class="blankLog"><img src="assets/kit.webp" alt=""><h2>${all.length?'这'+periods[kind]+'没有打卡记录':'记下你的第一条线'}</h2>
   <p>${all.length?'切换报告日期，或打开下方的全部记录。':'试了几次 V3 平衡线？记录这次攀岩，周报、月报和年报会自动生成。'}</p>
   ${all.length?btn('all','查看全部记录','btn dark'):btn('new','开始打卡','btn dark')}</section>`}
+  ${kind===2?heatmap.view(all,now,Number(r.from.slice(0,4))):''}
   ${all.length?`<section id="entries"><div class="jflex"><h2>打卡记录</h2><select aria-label="记录范围" id="scope"><option value="period">报告期内（${r.list.length}）</option><option value="all">全部记录（${all.length}）</option></select></div>
   <div class="entries">${r.list.map(historyEntry).join('')||'<p>此期间暂无记录。</p>'}</div></section>`:''}
   `
@@ -298,7 +327,7 @@ const journal=(()=>{
    ${btn('add',plus+'添加线路','addLine')}
    <div class="extras"><b>现场照片</b><small id="photoCount"></small></div>
    <div id="pics"></div>
-   <label id="photoChoice">${icon('camera')} 添加照片<input type="file" id="pickPhotos" accept="image/*" multiple></label>
+   <label id="photoChoice">${icon('camera')} 添加照片 · 每张自动压至 1 MB 内<input type="file" id="pickPhotos" accept="image/*" multiple></label>
    <label>本次笔记（选填）<textarea name="note" maxlength="1000" rows="2" placeholder="哪里卡住了？下次想试什么解法？">${esc(item?.note||'')}</textarea></label>
    </div>
    <div class="editFoot"><div role="alert"></div><button type="submit" class="btn hot">${item?'保存修改':'保存打卡'}</button></div></form>`
@@ -328,12 +357,15 @@ const journal=(()=>{
  }
  function mount(){
   shownDate=today()
-  q('#profile').innerHTML=icon('user')+'<span>'+esc(device.profile?.name||'我')+'</span>'
+  const me=cloud.member(),account=q('#profile')
+  account.innerHTML=icon('user')+'<span>'+esc(me?.name||(cloud.enabled?'登录':device.profile?.name||'我'))+'</span>'
+  account.setAttribute('aria-label',me?'账号与云同步 '+me.name:'登录与云同步')
+  if(!cloud.enabled){delete account.dataset.cloud;account.dataset.op='profile';account.setAttribute('aria-label','档案与备份')}
   tick()
   paint(q('#main'))
  }
  function refresh(){
-  if(q('.journal,.teamPage'))render(false)
+  if(q('.journal')||q('.circlePage')&&circleIdentity!==cloud.member()?.uid)render(false)
   else mount()
  }
  async function saveSession(form){
@@ -360,12 +392,14 @@ const journal=(()=>{
   selected=''
   limit=5
   anchor=item.date
+  if(q('.mePage'))savedDay=item.date
   navigator.storage?.persist?.().catch(()=>{})
   exitForm()
   if(!q('.journal'))location.hash='home'
   else refresh()
   window.scrollTo(0,0)
-  toast('打卡已保存，报告已更新')
+  if(cloud.member())toast('打卡已保存',item.id)
+  else toast('打卡已保存，报告已更新')
  }
  editor.addEventListener('submit',async e=>{
   e.preventDefault()
@@ -405,7 +439,7 @@ const journal=(()=>{
    <form id="nameForm" hidden><label><span></span><input name="nick" required maxlength="24" autocomplete="off" placeholder="输入昵称"></label><button type="submit" class="btn dark">确定</button></form>
    <small>本机最多 10 个档案。共用设备的人都能切换查看，无需密码。</small>
    <div class="backupBlock"><b>${esc(me.name)} · ${read().length} 次打卡</b>
-   <p>备份包含本档案的打卡、笔记和照片，请妥善保存。可导入旧版 JSON，已存在的记录会跳过。周目标和岩友进度仅留在本机。</p>
+   <p>备份包含本档案的打卡、笔记和照片，请妥善保存。可导入旧版 JSON，已存在的记录会跳过。周目标仅留在本机，朋友圈动态不包含在备份中。</p>
    <div class="jflex"><button class="btn dark" data-op="export" ${read().length?'':'disabled'}>导出备份</button>${btn('import','导入备份','btn pale')}</div>
    <input id="backupFile" type="file" accept=".json,application/json" hidden></div>
    <div class="offlineInfo"><b id="offlineStatus">${offline?'已可离线打开':'离线资源尚未就绪'}</b><p>可从浏览器菜单添加到主屏幕。请固定用同一入口记录，别用无痕模式。</p></div>
@@ -484,7 +518,7 @@ const journal=(()=>{
   if(e.target.name==='minutes')editor.querySelectorAll('[data-min]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.min===e.target.value))
  })
  document.addEventListener('click',async e=>{
-  const b=e.target.closest('[data-op],[data-min]')
+  const b=e.target.closest('[data-op],[data-min],[data-heat-add]')
   if(!b||locked)return
   if(b.dataset.min){
    const field=q('#sessionForm [name=minutes]')
@@ -493,6 +527,7 @@ const journal=(()=>{
    return
   }
   if(!device.ready)return toast(device.problem||'正在打开档案')
+  if(b.dataset.heatAdd)return openEditor(null,b.dataset.heatAdd)
   const id=b.parentElement.dataset.id
   switch(b.dataset.op){
    case 'profile':profilePanel();break
@@ -532,6 +567,12 @@ const journal=(()=>{
     preview.showModal()
     break
    }
+   case 'share':{
+    const item=read().find(r=>r.id===id)
+    if(item)circle.compose(item)
+    else refresh()
+    break
+   }
    case 'edit': {
     const item=read().find(r=>r.id===id)
     if(item)openEditor(item)
@@ -542,7 +583,7 @@ const journal=(()=>{
     const scope=q('#scope')?.value
     const item=read().find(r=>r.id===id)
     if(!item)return refresh()
-    if(!confirm('删除 '+pretty(item.date)+' 的这次打卡及其中的 '+item.routes.length+' 条线路？'+(device.link?'联网登录后，这一删除会同步到其他设备。':'')))return
+    if(!confirm('删除 '+pretty(item.date)+' 的这次打卡及其中的 '+item.routes.length+' 条线路？已发布的朋友圈动态需单独删除。'+(device.link?'联网登录后，这一删除会同步到其他设备。':'')))return
     try{
      const all=read()
      if(JSON.stringify(all.find(r=>r.id===id))!==JSON.stringify(item))throw Error()

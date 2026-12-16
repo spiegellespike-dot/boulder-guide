@@ -23,6 +23,7 @@ const cloud=(()=>{
  function forget(id){
   sessionStorage.removeItem(storageKey(id))
   localStorage.removeItem(storageKey(id))
+  if(id===activeId())window.dispatchEvent(new Event('v18-session'))
  }
  function remember(id,s,persist){
   if(!accountOk(s)||!s.access_token||!s.refresh_token)throw Error('这个账号未获得小队邀请。')
@@ -39,6 +40,7 @@ const cloud=(()=>{
   if(!enabled)throw Error('云端服务还没有配置。')
   const headers={apikey:key}
   if(token)headers.Authorization='Bearer '+token
+  if(upload&&(!(body instanceof Blob)||body.type!=='image/jpeg'||body.size>1000000))throw Error('照片必须压缩到 1 MB 以内。')
   if(upload){headers['Content-Type']='image/jpeg';headers['x-upsert']='false'}
   else if(body!==undefined){headers['Content-Type']='application/json';body=JSON.stringify(body)}
   const ctrl=new AbortController()
@@ -184,8 +186,11 @@ const cloud=(()=>{
    if(!here.has(key)){
     files.set(key,await call(path+'authenticated/'+name,{method:'GET',blob:true}))
    }else{
-    const body=await device.photo(key)
+    let body=await device.photo(key)
     if(!body)throw Error('本机照片缺失，请检查原有备份。')
+    // Older backups can contain JPEGs up to 1 MiB.
+    if(body.size>1000000)body=await device.compressPhoto(body)
+    check()
     try{await call(path+name,{body,upload:true})}
     catch(e){
      if(!['Duplicate','ResourceAlreadyExists','KeyAlreadyExists'].includes(e.code)&&e.status!==409)throw e
@@ -271,7 +276,7 @@ const cloud=(()=>{
    <div class="cloudLead"><div><b>${esc(me.name)}</b><small>本机档案 · <span id="cloudCount">${device.records.length} 次打卡 · ${pics(device.records).size} 张照片</span></small></div>${icon('journal')}</div>
    ${signed?`<div class="cloudUser"><b>@${esc(linked.name)}</b><strong data-sync-status>${esc(brief())}</strong></div>
     <small id="cloudStamp">${lastTime()}</small>
-    <p>打卡、线路、笔记和照片会随账号同步。离线时先保存在本机，下次联网打开时继续同步。删除也会同步。</p>
+    <p>私密打卡、线路、笔记和照片会随账号同步。主动发布到朋友圈的内容会单独保存。离线时先保存在本机，下次联网打开时继续同步。删除也会同步。</p>
     ${action('sync','立即同步','btn dark')}
     ${session()?.user.app_metadata.v18_role==='admin'?`<details class="inviteTools"><summary>管理员 · 邀请岩友</summary>
      <form id="newInvite"><label>为岩友预留用户名<input name="handle" required autocomplete="off" autocapitalize="none" pattern="[a-z0-9_]{3,24}" placeholder="3–24 位小写字母、数字或下划线"></label>
@@ -406,7 +411,8 @@ const cloud=(()=>{
   window.addEventListener('online',changed)
   window.addEventListener('offline',update)
   window.addEventListener('storage',e=>{
-   if(e.key===storageKey(activeId())){
+   if(e.key===null||e.key===storageKey(activeId())){
+    window.dispatchEvent(new Event('v18-session'))
     changed()
     if(dialog.open&&!loginBusy&&!running)draw()
    }
@@ -414,5 +420,16 @@ const cloud=(()=>{
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush();plan(800)}})
   document.addEventListener('close',()=>{if(dirty)setTimeout(flush,50)},true)
  }
- return {enabled,section,brief,start,changed}
+ function member(){
+  const id=activeId(),s=session(id)
+  return validFor(id,s)?{uid:s.user.id,name:userOf(s),role:s.user.app_metadata.v18_role}:null
+ }
+ async function call(path,options){
+  const id=activeId(),s=session(id)
+  verify(id,s)
+  const result=await client(id)(path,options)
+  verify(id,s)
+  return result
+ }
+ return {enabled,section,brief,start,changed,member,call}
 })()

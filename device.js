@@ -219,9 +219,7 @@ const device=(()=>{
    return img
   }finally{URL.revokeObjectURL(url)}
  }
- async function addPhoto(file){
-  const session=epoch
-  snapshot()
+ async function compressPhoto(file){
   requireValid(file instanceof Blob&&file.size>0&&file.size<=40*1024*1024,'请选择小于 40 MB 的照片。')
   requireValid(!file.type||/^image\/(jpeg|pjpeg|png|heif|heic|avif|webp|gif)$/i.test(file.type),'请选用 JPG、PNG 或 WebP 等照片格式。')
   const img=await loadImage(file)
@@ -229,7 +227,7 @@ const device=(()=>{
   const canvas=document.createElement('canvas')
   try{
    const w=img.naturalWidth,h=img.naturalHeight
-   for(const [limit,quality] of [[1600,.8],[1280,.7],[960,.65]]){
+   for(const [limit,quality] of [[1600,.8],[1360,.73],[1100,.67],[800,.62]]){
     const scale=Math.min(1,limit/Math.max(w,h))
     canvas.width=Math.max(1,Math.round(w*scale))
     canvas.height=Math.max(1,Math.round(h*scale))
@@ -239,15 +237,19 @@ const device=(()=>{
     ctx.fillRect(0,0,canvas.width,canvas.height)
     ctx.drawImage(img,0,0,canvas.width,canvas.height)
     const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality))
-    requireValid(session===epoch,'档案或编辑状态已变化，请重新选择照片。')
-    if(jpeg?.type==='image/jpeg'&&jpeg.size<=1024*1024){
-     const id=fresh()
-     drafts.set(id,jpeg)
-     return id
-    }
+    if(jpeg?.type==='image/jpeg'&&jpeg.size>0&&jpeg.size<=1000000)return jpeg
    }
    throw Error('照片压缩失败，请换一张较小的照片。')
   }finally{canvas.width=canvas.height=1}
+ }
+ async function addPhoto(file){
+  const session=epoch
+  snapshot()
+  const jpeg=await compressPhoto(file)
+  requireValid(session===epoch,'档案或编辑状态已变化，请重新选择照片。')
+  const id=fresh()
+  drafts.set(id,jpeg)
+  return id
  }
  const prefix='data:image/jpeg;base64,'
  const encode=file=>new Promise((resolve,reject)=>{
@@ -388,7 +390,7 @@ const device=(()=>{
  const api={
   init,create:name=>choose('create',name),select:id=>choose('select',id),
   rename:name=>choose('rename',name),reload:()=>choose('reload'),
-  save:rows=>commit(rows,drafts,snapshot()),addPhoto,photo,discardPhotos,backup,preview,restore,
+  save:rows=>commit(rows,drafts,snapshot()),compressPhoto,addPhoto,photo,discardPhotos,backup,preview,restore,
   validateCloud,syncCommit,
   linkedProfile(uid){const p=linkedProfiles.get(uid);return p?{...p}:null},
   get revision(){return active?.revision??0},
