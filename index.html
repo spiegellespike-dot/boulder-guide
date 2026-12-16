@@ -9,23 +9,27 @@
 <link rel="icon" href="assets/mark.svg">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=7">
-<link rel="stylesheet" href="journal.css?v=7">
-<link rel="stylesheet" href="local.css?v=7">
-<link rel="stylesheet" href="cloud.css?v=7">
-<link rel="stylesheet" href="heatmap.css?v=7">
-<link rel="stylesheet" href="circle.css?v=7">
-<script defer src="lessons.js?v=7"></script>
-<script defer src="guide.js?v=7"></script>
-<script defer src="diagrams.js?v=7"></script>
-<script defer src="device.js?v=7"></script>
-<script defer src="reconcile.js?v=7"></script>
-<script defer src="cloud-config.js?v=7"></script>
-<script defer src="cloud.js?v=7"></script>
-<script defer src="heatmap.js?v=7"></script>
-<script defer src="circle.js?v=7"></script>
-<script defer src="journal.js?v=7"></script>
-<script defer src="app.js?v=7"></script>
+<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="journal.css?v=8">
+<link rel="stylesheet" href="local.css?v=8">
+<link rel="stylesheet" href="cloud.css?v=8">
+<link rel="stylesheet" href="heatmap.css?v=8">
+<link rel="stylesheet" href="circle.css?v=8">
+<link rel="stylesheet" href="holds.css?v=8">
+<link rel="stylesheet" href="motion.css?v=8">
+<script defer src="holds.js?v=8"></script>
+<script defer src="motion.js?v=8"></script>
+<script defer src="lessons.js?v=8"></script>
+<script defer src="guide.js?v=8"></script>
+<script defer src="diagrams.js?v=8"></script>
+<script defer src="device.js?v=8"></script>
+<script defer src="reconcile.js?v=8"></script>
+<script defer src="cloud-config.js?v=8"></script>
+<script defer src="cloud.js?v=8"></script>
+<script defer src="heatmap.js?v=8"></script>
+<script defer src="circle.js?v=8"></script>
+<script defer src="journal.js?v=8"></script>
+<script defer src="app.js?v=8"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -35,7 +39,9 @@
 </nav>
 <div class="tools"><button id="search" aria-label="搜索课程和词条"></button><a id="saved" href="#saved" aria-label="我的收藏"></a><button id="profile" class="quickSync" data-cloud="open" aria-label="登录与云同步">登录</button></div>
 </div></header>
-<main id="main" tabindex="-1"></main>
+<div class="screen">
+<main id="main" tabindex="-1"><div class="holdStart"><span class="holdLoader" role="status"><span class="holdRocks" aria-hidden="true"><i></i><i></i><i></i></span>正在打开目标V18…</span></div></main>
+</div>
 <nav class="dock" aria-label="快捷导航"></nav>
 <footer><div class="wrap"><strong>目标V18 · 室内抱石</strong><a href="#safety">安全须知与参考资料</a><small>抱石有受伤风险。首次攀爬请参加岩馆安全培训，遵守现场规则。</small></div></footer>
 <dialog id="finder" aria-label="搜索课程和词条">

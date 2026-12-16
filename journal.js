@@ -189,7 +189,7 @@ const journal=(()=>{
   </div>`
  }
  function view(page){
-  if(!device.ready)return `<h1>我的攀岩日记</h1><p>${esc(device.problem||'正在打开本机档案…')}</p>`
+  if(!device.ready)return device.problem?`<h1>我的攀岩日记</h1><p>${esc(device.problem)}</p>`:`<div class="holdStart">${holds.html('正在打开攀岩日记…')}</div>`
   if(page==='me')return myPage()
   if(page!=='reports')return diary()
   const all=read(),now=today()
@@ -273,7 +273,7 @@ const journal=(()=>{
   const n=4-pics.length,alert=q('#sessionForm [role=alert]')
   picking=true
   input.disabled=true
-  alert.textContent='正在本机压缩照片…'
+  alert.innerHTML=holds.html('正在本机压缩照片…',true)
   try{
    for(const file of files.slice(0,n)){
     const id=await device.addPhoto(file)
@@ -307,6 +307,7 @@ const journal=(()=>{
  }
  function openEditor(item=null,day=today(),start=0){
   if(!device.ready)return toast(device.problem||'档案还在加载中')
+  if(editor.open)return
   original=item
   finishing=start
   pics=[...item?.photos||[]]
@@ -333,20 +334,30 @@ const journal=(()=>{
    <div class="editFoot"><div role="alert"></div><button type="submit" class="btn hot">${item?'保存修改':'保存打卡'}</button></div></form>`
   drawPics()
   numberRoutes()
+  const fields=()=>JSON.stringify([[...new FormData(q('#sessionForm'))],pics])
+  const initial=fields()
+  motion.pullEditor(editor,()=>!locked&&!picking&&!editor.hasAttribute('data-leaving'),()=>{
+   if(fields()!==initial&&!confirm('放弃还没保存的打卡修改？'))return false
+   dismissEditor()
+   return true
+  })
   editor.showModal()
   editor.scrollTop=0
  }
  function exitForm(){
   if(editor.open)editor.close()
+  editor.style.removeProperty('translate')
   release(editor)
   original=null
   editor.innerHTML=''
   device.discardPhotos()
  }
- editor.addEventListener('cancel',e=>{
-  e.preventDefault()
-  if(!locked)exitForm()
- })
+ function dismissEditor(){
+  if(!locked)return motion.dismiss(editor,exitForm)
+ }
+ motion.cancelOnBack(editor,dismissEditor)
+ motion.cancelOnBack(identity,()=>{if(!locked)motion.dismiss(identity)})
+ motion.cancelOnBack(preview,()=>motion.dismiss(preview))
  function leave(){
   if(editor.open&&!locked)exitForm()
   if(identity.open)identity.close()
@@ -394,22 +405,23 @@ const journal=(()=>{
   anchor=item.date
   if(q('.mePage'))savedDay=item.date
   navigator.storage?.persist?.().catch(()=>{})
-  exitForm()
+  await motion.dismiss(editor,exitForm)
   if(!q('.journal'))location.hash='home'
   else refresh()
   window.scrollTo(0,0)
-  if(cloud.member())toast('打卡已保存',item.id)
-  else toast('打卡已保存，报告已更新')
+  if(cloud.member())toast('打卡已保存',item.id,true)
+  else toast('打卡已保存，报告已更新',null,true)
  }
  editor.addEventListener('submit',async e=>{
   e.preventDefault()
   const submit=e.target.querySelector('[type=submit]')
-  if(submit.disabled||picking||locked)return
+  if(submit.disabled||picking||locked||editor.hasAttribute('data-leaving'))return
   locked=true
   submit.disabled=true
-  submit.textContent='保存中…'
+  const label=submit.textContent
+  submit.innerHTML=holds.html('保存中…',true)
   try{await saveSession(e.target)}
-  finally{locked=false;submit.disabled=false;submit.textContent='保存打卡'}
+  finally{locked=false;submit.disabled=false;submit.textContent=label}
  })
  editor.addEventListener('change',e=>{
   if(e.target.id==='pickPhotos')return chooseImages(e.target)
@@ -477,7 +489,7 @@ const journal=(()=>{
   locked=true
   try{
    if(file){
-    status.textContent='正在检查备份…'
+    status.innerHTML=holds.html('正在检查备份…',true)
     const info=await device.preview(file)
     if(!info.added){status.textContent='没有需要添加的新记录。';return}
     if(!confirm('将备份中的 '+info.added+' 次打卡添加到「'+device.profile.name+'」，跳过 '+(info.count-info.added)+' 条已有记录。确认导入？')){
@@ -490,7 +502,7 @@ const journal=(()=>{
     refresh()
     toast('已导入 '+info.added+' 次打卡')
    }else{
-    status.textContent='正在打包本机记录…'
+    status.innerHTML=holds.html('正在打包本机记录…',true)
     download(await device.backup(),'目标V18-'+device.profile.name.replace(/[^\p{L}\p{N}_-]/gu,'_')+'-'+today()+'.json')
     set('backup',Date.now())
     q('.remind')?.remove()
@@ -519,7 +531,7 @@ const journal=(()=>{
  })
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-op],[data-min],[data-heat-add]')
-  if(!b||locked)return
+  if(!b||locked||b.closest('[data-leaving]'))return
   if(b.dataset.min){
    const field=q('#sessionForm [name=minutes]')
    field.value=b.dataset.min
@@ -531,7 +543,7 @@ const journal=(()=>{
   const id=b.parentElement.dataset.id
   switch(b.dataset.op){
    case 'profile':profilePanel();break
-   case 'closeProfile':identity.close();break
+   case 'closeProfile':motion.dismiss(identity);break
    case 'choose':changeProfile('select',b.dataset.user);break
    case 'rename':case 'create':{
     const form=q('#nameForm'),rename=b.dataset.op==='rename'
@@ -543,15 +555,22 @@ const journal=(()=>{
     form.elements.nick.select()
     break
    }
-   case 'recent':selected='';refresh();break
-   case 'day':
-    selected=selected===b.dataset.day?'':b.dataset.day
+   case 'recent':selected='';refresh();motion.reveal(q('#entries'));break
+   case 'day':{
+    const date=b.dataset.day
+    if(!read().some(r=>r.date===date)){
+     motion.pop(b.querySelector('b'))
+     openEditor(null,date)
+     break
+    }
+    selected=selected===date?'':date
     refresh()
-    if(selected&&!read().some(r=>r.date===selected))openEditor(null,selected)
-    else if(selected)q('#entries').scrollIntoView({block:'nearest'})
+    motion.reveal(q('#entries'))
+    if(selected)motion.scroll(q('#entries'))
     break
+   }
    case 'more':limit+=10;refresh();break
-   case 'time':if(!timer())set('timer',Date.now());refresh();break
+   case 'time':if(!timer())set('timer',Date.now());refresh();motion.reveal(q('.dailyActions'));break
    case 'reset':if(confirm('确定放弃这次计时？')){set('timer',null);refresh()}break
    case 'backfill':if(timer()&&!selected)openEditor(null,writeDate(new Date(timer())),timer());else openEditor(null,selected||today());break
    case 'new':case 'finish':
@@ -594,7 +613,7 @@ const journal=(()=>{
     }catch{alert('未删除，请刷新并确认最新记录。')}
     break
    }
-   case 'cancel': exitForm();break
+   case 'cancel': dismissEditor();break
    case 'plus':case 'minus':{
     const field=b.parentElement.querySelector('input')
     field.value=Math.max(1,Math.min(999,Number(field.value)+(b.dataset.op==='plus'?1:-1)))
@@ -604,15 +623,21 @@ const journal=(()=>{
    case 'add':
     q('#routes').insertAdjacentHTML('beforeend',routeForm(b.dataset.grade?{grade:b.dataset.grade,style:b.dataset.style,tries:1,sent:false,name:b.dataset.mark||''}:undefined))
     numberRoutes()
-    q('#routes').lastElementChild.scrollIntoView({block:'center'})
+    motion.reveal(q('#routes').lastElementChild)
+    motion.scroll(q('#routes').lastElementChild,'center')
     break
    case 'remove': b.closest('fieldset').remove();numberRoutes();break
-   case 'period': kind=+b.dataset.index;refresh();break
+   case 'period':{
+    const direction=Math.sign(+b.dataset.index-kind)
+    if(direction){kind=+b.dataset.index;refresh();motion.reveal(q('.summaryCard,.blankLog'),direction*12,0)}
+    break
+   }
    case 'today': anchor=today();refresh();break
    case 'prev':case 'next':{
     const next=range(anchor,kind,b.dataset.op==='prev'?-1:1)[0]
     anchor=next<'1900-01-01'?'1900-01-01':next
     refresh()
+    motion.reveal(q('.summaryCard,.blankLog'),b.dataset.op==='prev'?-12:12,0)
     break
    }
    case 'bar':{
@@ -621,12 +646,12 @@ const journal=(()=>{
     b.parentElement.querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed',b===btn))
     break
    }
-   case 'all':showHistory('all');q('#entries').scrollIntoView();break
+   case 'all':showHistory('all');motion.scroll(q('#entries'),'start');break
 
    case 'import':q('#backupFile').click();break
    case 'export':backup();break
    case 'poster':poster(report);break
-   case 'closePoster':preview.close();break
+   case 'closePoster':motion.dismiss(preview);break
   }
  })
  async function sync(){
@@ -645,7 +670,9 @@ const journal=(()=>{
   await device.init()
   loaded=true
   if(device.ready)cloud.start()
+  const opening=!!q('.holdStart')
   refresh()
+  if(opening)motion.reveal(q('#main'),0,8)
   device.onchange=()=>{hasChanges=true;sync()}
   window.addEventListener('storage',e=>{
    if(device.ready&&(e.key===pref('timer')||e.key===pref('goal'))&&!editor.open&&!identity.open&&!preview.open)refresh()

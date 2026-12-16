@@ -41,7 +41,7 @@ const circle=(()=>{
   pen:'M4 16 16 4q2-2 4 0t0 4L8 20l-5 1ZM14 6l4 4'
  }
  const glyph=key=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${marks[key]}"/></svg>`
- const holds=[
+ const avatarHolds=[
   ['杏橙','#ffeadb','#ff8843','M10 22Q7 14 21 10T38 19L35 31Q33 38 24 36L14 33Q9 32 10 22Z'],
   ['雾蓝','#e2edff','#76a0ff','M10 28Q11 14 25 10Q35 7 37 24T22 36Q9 36 10 28Z'],
   ['薄荷','#d9f6ef','#44c9a6','M9 21Q6 12 21 12L33 11Q42 13 36 26L30 35Q23 40 15 33Z'],
@@ -50,7 +50,7 @@ const circle=(()=>{
   ['珊瑚','#ffe4e6','#ff7985','M12 13Q16 6 32 12T37 33Q34 39 21 36T12 13Z']
  ]
  function avatar(i){
-  const [,bg,fg,shape]=holds[i]||holds[0]
+  const [,bg,fg,shape]=avatarHolds[i]||avatarHolds[0]
   return `<svg class="fcAvatar" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="16" fill="${bg}"/><path d="${shape}" fill="${fg}"/><path d="M18 21v2m12-2v2m-10 5q4 4 8 0" fill="none" stroke="#14213f" stroke-width="2.4" stroke-linecap="round"/><circle cx="21" cy="15" r="1.5" fill="#14213f" opacity=".28"/></svg>`
  }
  function when(at){
@@ -114,7 +114,7 @@ const circle=(()=>{
   const p=s.posts.get(button.closest('[data-post]').dataset.post)
   const key=path(p.author.uid,p.photos[Number(button.dataset.index)])
   button.disabled=true
-  button.textContent='加载中'
+  button.innerHTML=holds.html('',true)
   try{
    if(!s.urls.has(key)){
     const blob=await cloud.call(storage+'authenticated/'+bucket+'/'+key,{method:'GET',blob:true})
@@ -146,9 +146,10 @@ const circle=(()=>{
  }
  async function load(s,more=false){
   const revision=++s.revision
-  if(!s.me)s.root.innerHTML='<div class="fcWait" role="status">正在加载动态…</div>'
+  const initial=!s.me
+  if(initial)s.root.innerHTML='<div class="fcWait">'+holds.html('正在加载动态…')+'</div>'
   const trigger=s.root.querySelector(more?'[data-fc="more"]':'[data-fc="refresh"]')
-  if(trigger){trigger.disabled=true;trigger.textContent='加载中…'}
+  if(trigger){trigger.disabled=true;trigger.innerHTML=holds.html(more?'加载中…':'',true)}
   try{
    const result=await rpc(s.uid,'feed',{before:more?s.next:null,limit:10})
    if(!active(s)||revision!==s.revision||result.me.uid!==s.uid)return
@@ -158,6 +159,7 @@ const circle=(()=>{
    if(!more)s.posts.clear()
    for(const p of result.posts)s.posts.set(p.id,p)
    repaint(s)
+   if(initial)motion.reveal(s.root)
   }catch(e){
    if(!active(s)||revision!==s.revision)return
    if(!s.me)s.root.innerHTML=empty(navigator.onLine?'暂时没能加载动态':'暂时离线',navigator.onLine?e.message:'连接网络后，就能继续看动态和发照片了。','<button class="fcPrimary" data-fc="refresh">重新加载</button>')
@@ -184,14 +186,16 @@ const circle=(()=>{
   function show(delta){
    index=(index+delta+urls.length)%urls.length
    dialog.querySelector('img').src=urls[index]
+   if(delta)motion.reveal(dialog.querySelector('img'),delta*18,0)
    dialog.querySelector('span').textContent=(index+1)+' / '+urls.length
   }
   const [close,prev,next]=dialog.querySelectorAll('button')
   if(urls.length===1)dialog.querySelector('div').hidden=true
   prev.onclick=()=>show(-1)
   next.onclick=()=>show(1)
-  close.onclick=()=>dialog.close()
-  dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+  close.onclick=()=>motion.dismiss(dialog)
+  motion.cancelOnBack(dialog,close.onclick)
+  dialog.onclick=e=>{if(e.target===dialog)motion.dismiss(dialog)}
   dialog.onkeydown=e=>{if(e.key==='ArrowLeft')show(-1);if(e.key==='ArrowRight')show(1)}
   let start
   dialog.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null}
@@ -214,17 +218,26 @@ const circle=(()=>{
     <div class="fcInner">${html}<div class="fcError" role="alert"></div></div></form>`
   const q=selector=>el.querySelector(selector)
   const current=()=>panel===d&&same(uid)&&el.open
+  let released=false
+  function release(){
+   if(released)return
+   released=true
+   cleanup()
+  }
   function dispose(){
    if(panel!==d)return
    panel=null
    el.close()
    el.remove()
-   cleanup()
+   release()
   }
   function busy(label){
    d.pending=!!label
    for(const b of el.querySelectorAll('button,textarea,input'))b.disabled=d.pending
-   q('[type=submit]').textContent=label||submitLabel
+   const button=q('[type=submit]')
+   if(label)button.innerHTML=holds.html(label.startsWith('上传')?label.slice(3):'',true)
+   else button.textContent=submitLabel
+   button.setAttribute('aria-label',label||submitLabel)
   }
   function error(text){
    const node=q('.fcError')
@@ -232,19 +245,28 @@ const circle=(()=>{
    if(text)node.scrollIntoView({block:'nearest'})
   }
   const d=panel={el,q,current,busy,error,dispose}
-  q('[data-cancel]').onclick=dispose
-  el.oncancel=e=>{if(d.pending)e.preventDefault()}
+  const cancel=()=>{
+   if(d.pending)return
+   // Start discarding unpublished uploads immediately, even if the tab is closed mid-exit.
+   release()
+   motion.dismiss(el,dispose)
+  }
+  q('[data-cancel]').onclick=cancel
+  motion.cancelOnBack(el,cancel)
   el.onclose=dispose
   q('form').onsubmit=async e=>{
    e.preventDefault()
-   if(!current()||d.pending)return
+   if(!current()||d.pending||el.hasAttribute('data-leaving'))return
    busy('稍候…')
    error('')
    try{
     const after=await submit(d)
     if(!current())return
-    dispose()
-    after?.()
+    await motion.dismiss(el,()=>{
+     const notify=current()
+     dispose()
+     if(notify)after?.()
+    })
    }catch(e){
     if(current()){busy('');error(e.message)}
    }
@@ -255,7 +277,7 @@ const circle=(()=>{
  }
  function profile(s){
   let selected=s.me.avatar
-  const d=form(s.uid,'朋友圈资料',`<div class="fcHolds">${holds.map(([name],i)=>`<button type="button" aria-label="${name}头像" aria-pressed="${i===selected}">${avatar(i)}</button>`).join('')}</div>
+  const d=form(s.uid,'朋友圈资料',`<div class="fcHolds">${avatarHolds.map(([name],i)=>`<button type="button" aria-label="${name}头像" aria-pressed="${i===selected}">${avatar(i)}</button>`).join('')}</div>
    <label>昵称<input maxlength="24" type="text" autocomplete="off" value="${esc(s.me.nickname)}"></label>
    <small>昵称和头像会显示在你发过的动态、点赞和评论中。</small>`,'保存',async d=>{
     const nickname=d.q('input').value.trim()
@@ -332,6 +354,7 @@ const circle=(()=>{
     if(!active(s))return
     p.likes=on?[...p.likes,s.me]:p.likes.filter(u=>u.uid!==s.uid)
     updatePost(s,p)
+    if(on)motion.pop(article.querySelector('[data-fc="like"] svg'))
    }catch(e){if(active(s))toast(e.message)}
    finally{b.disabled=false}
   }

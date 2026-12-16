@@ -49,9 +49,15 @@ const plans=[
 let state={saved:[],done:[],tasks:[],notes:{}}
 try{Object.assign(state,JSON.parse(localStorage.getItem('yanxu-v1')))}catch{}
 let toastTimer
-function toast(msg,shareId){
+function toast(msg,shareId,saved=false){
  const box=$('#toast')
  box.textContent=msg
+ if(saved){
+  const mark=document.createElement('span')
+  mark.className='savedMark'
+  mark.innerHTML=icon('check')
+  box.prepend(mark)
+ }
  if(shareId){
   const id=device.profile.id,uid=cloud.member()?.uid
   const action=document.createElement('button')
@@ -173,6 +179,9 @@ function safety(){
 }
 
 let circleIdentity
+function sectionOf(page){
+ return ['','home','log'].includes(page)?'home':['team','circle'].includes(page)?'circle':['me','reports'].includes(page)?'me':'learn'
+}
 function render(reset=true){
  circle.leave()
  journal.leave()
@@ -210,7 +219,7 @@ function render(reset=true){
  if(main.classList.contains('circlePage'))circle.mount()
  demos.bind()
  document.querySelectorAll('[data-note]').forEach(el=>el.value=state.notes[el.dataset.note]||'')
- const active=['','home','log'].includes(page)?'home':['team','circle'].includes(page)?'circle':['me','reports'].includes(page)?'me':'learn'
+ const active=sectionOf(page)
  document.querySelectorAll('nav a,#saved').forEach(el=>{
   const here=el.hash==='#'+active||(el.id==='saved'&&page==='saved')
   el.classList.toggle('active',here)
@@ -228,8 +237,11 @@ function results(){
  finder.scrollTop=0
 }
 function changeSlide(n){
+ const forward=n===(slide+1)%slides.length
  slide=n
  $('#slider').innerHTML=banner()
+ motion.reveal($('.coverArt'),forward?14:-14,0)
+ motion.reveal($('#slider .copy'))
 }
 let start
 main.addEventListener('touchstart',e=>{start=e.target.closest('#slider')?e.touches[0]:null},{passive:true})
@@ -241,7 +253,8 @@ main.addEventListener('touchend',e=>{
 })
 document.addEventListener('click',e=>{
  const b=e.target.closest('button')
- if(e.target.closest('a')||e.target===finder)finder.close()
+ if(finder.open&&e.target.closest('a'))finder.close()
+ else if(e.target===finder)motion.dismiss(finder)
  if(!b)return
  const d=b.dataset
  if('answer' in d){
@@ -252,7 +265,7 @@ document.addEventListener('click',e=>{
   $('#explain').classList.toggle('correct',right)
  }
  if(b.id==='search'){input.value='';results();finder.showModal();input.focus()}
- if(b.id==='close')finder.close()
+ if(b.id==='close')motion.dismiss(finder)
  if('slide' in d)changeSlide(+d.slide)
  if('filter' in d||'plan' in d){
  if('filter' in d){
@@ -290,9 +303,12 @@ window.addEventListener('v18-session',()=>{
   journal.mount()
  }
 })
+motion.cancelOnBack(finder,()=>motion.dismiss(finder))
 window.addEventListener('hashchange',()=>{
  if(location.hash!=='#home')$('#toast').replaceChildren()
- render()
+ const from=$('.dock a.active')?.hash.slice(1)||'home'
+ const to=sectionOf(location.hash.slice(1).split('/')[0])
+ motion.navigate(()=>render(),from,to)
 })
 render()
 journal.start()

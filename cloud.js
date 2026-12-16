@@ -120,9 +120,16 @@ const cloud=(()=>{
   if(!device.ready)return
   const count=$('#cloudCount')
   if(count)count.textContent=device.records.length+' 次打卡 · '+pics(device.records).size+' 张照片'
-  document.querySelectorAll('[data-sync-status]').forEach(el=>{el.textContent=brief()})
+  document.querySelectorAll('[data-sync-status]').forEach(el=>{
+   const status=brief()
+   if(status.startsWith('正在'))el.innerHTML=holds.html(status,true)
+   else el.textContent=status
+  })
   const note=$('#cloudNote')
-  if(note)note.textContent=notice
+  if(note){
+   if(loginBusy&&notice.startsWith('正在'))note.innerHTML=holds.html(notice,true)
+   else note.textContent=notice
+  }
   if(dialog.open){
    dialog.querySelectorAll('button:not([data-cloud=close])').forEach(el=>el.disabled=loginBusy||running)
    const el=$('#cloudStamp')
@@ -361,7 +368,7 @@ const cloud=(()=>{
  }
  async function probe(el){
   const start=performance.now()
-  el.textContent='检测中…'
+  el.innerHTML=holds.html('检测中…',true)
   try{
    const settings=await request('/auth/v1/settings',{method:'GET'})
    if(!settings?.external)throw Error()
@@ -375,7 +382,7 @@ const cloud=(()=>{
   if(!/^[a-z0-9_]{3,24}$/.test(handle)||!confirm('为 @'+handle+' 生成邀请码？如已邀请过该用户名，原邀请码将失效。'))return
   loginBusy=true
   update()
-  out.textContent='正在生成…'
+  out.innerHTML=holds.html('正在生成…',true)
   try{
    const result=await client(activeId())('/rest/v1/rpc/v18_new_invite',{body:{handle}})
    if(!/^[a-f0-9]{32}$/.test(result?.invite))throw Error('生成失败，请重试。')
@@ -385,11 +392,11 @@ const cloud=(()=>{
   finally{loginBusy=false;update()}
  }
  dialog.addEventListener('close',()=>{dialog.replaceChildren();flush()})
- dialog.addEventListener('cancel',e=>{if(loginBusy)e.preventDefault()})
- dialog.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='newInvite')inviteUser(e.target);else login(e.target)})
+ motion.cancelOnBack(dialog,()=>{if(!loginBusy)motion.dismiss(dialog)})
+ dialog.addEventListener('submit',e=>{e.preventDefault();if(dialog.hasAttribute('data-leaving'))return;if(e.target.id==='newInvite')inviteUser(e.target);else login(e.target)})
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-cloud]')
-  if(!enabled||!b||loginBusy||!device.ready)return
+  if(!enabled||!b||loginBusy||!device.ready||b.closest('[data-leaving]'))return
   switch(b.dataset.cloud){
    case 'open':
     $('#identity').close()
@@ -397,8 +404,8 @@ const cloud=(()=>{
     dialog.showModal()
     update()
     break
-   case 'close':dialog.close();break
-   case 'join':case 'login':notice='';draw(b.dataset.cloud==='join');break
+   case 'close':motion.dismiss(dialog);break
+   case 'join':case 'login':notice='';draw(b.dataset.cloud==='join');motion.reveal($('#cloudAuth'));break
    case 'sync':await run(true);break
    case 'logout':await logout();break
    case 'check':await probe($('#checkResult'));break
