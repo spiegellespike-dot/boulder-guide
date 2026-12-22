@@ -1,0 +1,281 @@
+/* Use the original animated dialog. Screen changes inside it keep the backdrop and keyboard stable. */
+#sessionEditor {
+ --sx-quiet:#68686d;--sx-line:#e6e6ea;--sx-control:#f0f0f3;--sx-tint:#e4efff;
+ --sx-blue:var(--blue,#007aff);--sx-teal:var(--teal,#00bba1);--sx-purple:var(--violet,#af38f6);
+ --sx-bg:var(--paper,#f2f2f7);--sx-orange:var(--orange,#ff9500);
+ --sx-gap:clamp(10px,3.35vw,16px);--sx-in:clamp(11px,3.25vw,15px);
+ --sx-head:clamp(21px,6.15vw,27px);--sx-regular:clamp(16px,4.45vw,19px);
+ --sx-row:clamp(48px,13.3vw,56px);--sx-action:clamp(44px,12vw,52px);
+ background:var(--sx-bg);color:#09090b;line-height:1.34;overscroll-behavior:contain;
+ width:min(465px,96vw);height:min(865px,94vh);height:min(865px,94dvh);max-height:none;
+ overflow:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#cfcfd4 transparent;
+ font-size:var(--sx-regular);font-variant-numeric:tabular-nums;letter-spacing:-.01em;
+}
+#sessionEditor [hidden]{display:none}
+#sessionEditor :is(input,select,textarea){
+ font:inherit;min-width:0;color:inherit;padding:0;border:none;background:transparent;margin:0;border-radius:5px;
+}
+#sessionEditor :is(input,select,textarea):focus-visible{outline:2px solid var(--sx-blue);outline-offset:2px}
+#sessionEditor input[type=number]{appearance:textfield;-moz-appearance:textfield}
+#sessionEditor input::-webkit-inner-spin-button,#sessionEditor input::-webkit-outer-spin-button{appearance:none;margin:0}
+#sessionEditor input[list]::-webkit-calendar-picker-indicator{display:none!important}
+#sessionEditor input::placeholder,#sessionEditor textarea::placeholder{color:#909096;font-weight:400;opacity:1}
+#sessionEditor textarea{width:100%;font-size:max(16px,var(--sx-regular));resize:none;display:block;line-height:1.48}
+#sessionEditor button{cursor:pointer;touch-action:manipulation;letter-spacing:inherit}
+#sessionEditor button:disabled{cursor:default;opacity:.48}
+#sessionEditor button svg{flex:none}
+#sessionForm{display:flex;min-height:100%;flex-direction:column;margin:0}
+#sessionEditor .editBar{
+ position:sticky;inset:0 0 auto;display:grid;grid-template-columns:1fr auto 1fr;
+ align-items:center;min-height:60px;padding:6px var(--sx-gap);background:var(--sx-bg);border:0;
+}
+#sessionEditor .editBar button{
+ display:inline-flex;align-items:center;justify-content:flex-start;padding:0 4px;white-space:nowrap;
+ background:transparent;width:auto;min-width:38px;height:43px;border-radius:10px;color:var(--sx-blue);font-weight:550;
+}
+#sessionEditor .editBar>button:first-child{justify-self:start}
+#sessionEditor .editBar>button:last-child{justify-self:end;justify-content:flex-end}
+#sessionEditor .editBar button svg{width:19px;height:21px}
+#sessionEditor .editBar button[data-sx=share] svg{width:26px;height:26px}
+#editTitle{color:#09090b;font-size:clamp(18px,5.1vw,22px);font-weight:700;line-height:1.3;margin:0}
+#sessionEditor .sxBody{flex:1 0 auto;padding:0 var(--sx-gap);min-width:0}
+#sessionEditor .editFoot{
+ position:sticky;z-index:2;bottom:0;left:0;right:0;margin:0;padding:13px var(--sx-gap) 16px;
+ background:var(--sx-bg);border:0;
+}
+#sessionEditor .editFoot [role=alert]{font-size:14px;color:#b84e00;overflow-wrap:anywhere}
+#sessionEditor .editFoot .sxPrimary .holdLoader{color:white}
+#sessionEditor .sxPrimary{
+ display:flex;align-items:center;justify-content:center;color:white;background:var(--sx-blue);
+ font-size:clamp(18px,5vw,22px);font-weight:650;border-radius:14px;width:100%;min-height:var(--sx-action);
+}
+#sessionEditor .sxEnd{color:#d96000;background:#ffe9d4}
+#sessionEditor .sxHeading{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;
+ margin:clamp(11px,3.95vw,20px) 3px clamp(7px,2vw,10px);
+}
+#sessionEditor .sxHeading h3{font-size:var(--sx-head);font-weight:720;line-height:1.25;letter-spacing:-.02em;margin:0}
+#sessionEditor .sxHeading>span{color:var(--sx-quiet)}
+#sessionEditor .sxHeading button,#sessionEditor .sxAll{
+ color:var(--sx-blue);display:inline-flex;align-items:center;justify-content:center;font-size:clamp(15px,4.2vw,18px);
+ line-height:1.3;gap:2px;min-height:40px;margin:-2px 0;font-weight:570;
+}
+#sessionEditor .sxHeading svg{width:20px;height:20px;stroke-width:2.3}
+#sessionEditor .sxHeading button[data-sx=notes]{min-width:35px;justify-content:flex-end}
+#sessionEditor .sxCard{border-radius:14px;padding:0 var(--sx-in);background:white;min-width:0}
+#sessionEditor .sxCard+.sxCard{margin-top:var(--sx-gap)}
+#sessionEditor .sxLine{
+ display:flex;align-items:center;gap:clamp(6px,2vw,11px);min-height:var(--sx-row);
+ width:100%;text-align:left;font-size:var(--sx-regular);font-weight:600;overflow-wrap:anywhere;
+}
+#sessionEditor .sxLine:where(button,label){cursor:pointer}
+#sessionEditor .sxLine+.sxLine,#sessionEditor .presets+.sxLine,#sessionEditor #routes:not(:empty)+.sxShortcuts{border-top:1px solid var(--sx-line)}
+#sessionEditor .sxLine>svg:first-child{color:var(--sx-blue);width:25px;height:25px;stroke-width:2.2}
+#sessionEditor .sxLine>svg:last-of-type:not(:first-child){width:16px;height:19px;color:#828286;stroke-width:2.55;margin-left:-5px}
+#sessionEditor .sxLine>span:not(.sxStepper),#sessionEditor .sxLine>input:not([type=checkbox]){
+ margin-left:auto;color:var(--sx-quiet);font-weight:510;font-size:max(16px,calc(var(--sx-regular) - 1px));
+}
+#sessionEditor .sxLine>input:not([type=checkbox]){width:62%;height:38px;text-align:right}
+#sessionEditor .sxLine.sxTime>svg{color:var(--sx-orange)}
+#sessionEditor .sxTime{gap:7px}
+#sessionEditor .sxTime span{color:var(--sx-quiet);font-weight:510}
+#sessionEditor .sxLine.sxTime input{width:37%}
+#sessionEditor .sxLine.sxTime span{margin-left:0}
+#sessionEditor .sxDate,#sessionEditor .sxLink,#sessionEditor .sxMore{position:relative}
+#sessionEditor .sxDate input[type=date],#sessionEditor .sxLink select,#sessionEditor .sxMore select{
+ position:absolute;inset:0;margin:0;width:100%;height:100%;cursor:pointer;opacity:0;appearance:none;
+}
+#sessionEditor .sxDate input[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#sessionEditor :is(.sxDate,.sxLink,.sxMore):focus-within{outline:2px solid var(--sx-blue);outline-offset:2px;border-radius:8px}
+#sessionEditor .sxGrid{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;align-items:stretch;gap:clamp(5px,1.6vw,8px);margin:0}
+#sessionEditor .sxGrid :where(button,.sxMore){
+ display:flex;align-items:center;justify-content:center;min-width:0;min-height:clamp(38px,10.1vw,44px);
+ background:var(--sx-control);color:#4c4c50;border-radius:11px;font-weight:600;line-height:1.25;
+ font-size:clamp(14px,4.1vw,17px);padding:0;cursor:pointer;
+}
+#sessionEditor .sxGrid :is(button[aria-pressed=true],.sxOn){color:#fff;background:var(--sx-blue)}
+#sessionEditor .sxGrid.presets{padding:0 0 15px}
+#sessionEditor .sxGrid.presets button{font-weight:550;min-height:38px}
+#sessionEditor .sxGrid:is(.presets,.sxQuickType) button[aria-pressed=true]{color:var(--sx-blue);background:var(--sx-tint)}
+#sessionEditor .sxLine.sxRoute{font-size:clamp(15px,4vw,18px);gap:9px;min-height:clamp(48px,13.8vw,58px);padding:6px 0}
+#sessionEditor .sxRoute strong{font-size:clamp(18px,5vw,22px)}
+#sessionEditor .sxRoute>svg:first-child,#sessionEditor .sxLink>svg:first-child,#sessionEditor .sxGradeLabel>svg:first-child{color:var(--sx-purple)}
+#sessionEditor .sxLine.sxRoute>span{flex:1;min-width:0;margin:0;color:var(--sx-quiet);font-weight:500}
+#sessionEditor .sxRoute small{display:block;color:var(--sx-quiet);font-size:13px;font-weight:400}
+#sessionEditor .sxRoute b{display:flex;align-items:center;gap:6px;font-size:clamp(14px,3.95vw,17px);color:var(--sx-quiet);font-weight:550}
+#sessionEditor .sxLine b.sxSent{color:#00b67c}
+#sessionEditor .sxCheck{display:inline-grid;place-items:center;width:20px;height:20px;background:currentColor;border-radius:50%}
+#sessionEditor .sxCheck svg{width:14px;height:14px;stroke-width:3.3;color:white}
+#sessionEditor .sxShortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:10px 0}
+#sessionEditor .sxShortcuts button,#sessionEditor .sxRetry button{
+ min-height:35px;color:var(--sx-blue);background:#eaf2ff;font-size:clamp(13px,3.7vw,16px);font-weight:550;
+ padding:3px 5px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#sessionEditor .sxRetry{border-top:1px solid var(--sx-line);font-size:14px;color:var(--sx-quiet)}
+#sessionEditor .sxRetry summary{min-height:42px;display:list-item;cursor:pointer}
+#sessionEditor .sxRetry button{margin:0 6px 9px 0;max-width:100%}
+#sessionEditor .sxDelete{background:white;color:#c74422;border-radius:14px;margin-top:14px;width:100%;min-height:calc(var(--sx-row) - 4px);font-weight:550}
+#sessionEditor .sxLine.sxGradeLabel{font-size:clamp(18px,4.7vw,21px);color:var(--sx-purple);min-height:clamp(56px,15.7vw,66px)}
+#sessionEditor .sxGradeLabel strong{color:#000;margin-left:auto;font-size:clamp(27px,9vw,39px);line-height:1.1}
+#sessionEditor .sxGradeLabel+.sxGrid{border-top:1px solid var(--sx-line);gap:4px;padding:12px 0}
+#sessionEditor .sxGrid .sxMore{font-size:clamp(13px,3.8vw,16px)}
+#sessionEditor .sxGrid.sxTypes{grid-template-columns:repeat(3,1fr);grid-auto-flow:row;gap:9px 7px;padding:12px 0}
+#sessionEditor input[name=other]{font-size:16px;height:42px;width:100%;border-top:1px solid var(--sx-line);margin-bottom:5px}
+#sessionEditor .sxFields .sxLine{min-height:45px;font-size:clamp(15px,4vw,17px)}
+#sessionEditor .sxFields .sxName{display:flex;align-items:center;max-width:62%;min-width:0;gap:6px}
+#sessionEditor .sxFields .sxName i{display:inline-block;width:14px;height:14px;flex:none;border-radius:50%}
+#sessionEditor .sxFields .sxName input{width:100%;height:36px;text-align:right;text-overflow:ellipsis;field-sizing:content;max-width:100%}
+#sessionEditor .sxFields .sxName:has(i:not([hidden])) input{width:auto}
+#sessionEditor .sxTries{display:flex;align-items:center;margin-left:auto;color:var(--sx-quiet);gap:4px;font-weight:530}
+#sessionEditor input[name=tries]{text-align:right;width:54px;height:37px;font-size:17px}
+#sessionEditor .sxStepper{display:flex;background:#ededf0;border-radius:10px;align-items:center;margin-left:10px}
+#sessionEditor .sxStepper button{width:clamp(37px,10.5vw,48px);height:34px;font-size:22px;color:#444446;position:relative}
+#sessionEditor .sxStepper button+button:before{content:"";position:absolute;left:0;top:20%;height:60%;width:1px;background:#d2d2d7}
+#sessionEditor input[type=checkbox]{
+ appearance:none;width:49px;height:29px;border-radius:16px;cursor:pointer;background:#dddde2;position:relative;
+ margin-left:auto;box-shadow:inset 0 0 0 .5px #00000008;
+}
+#sessionEditor input[type=checkbox]::after{content:"";position:absolute;left:2px;top:2px;width:25px;height:25px;box-shadow:0 1px 4px #0002;border-radius:50%;background:white}
+#sessionEditor input[type=checkbox]:checked{background:#34c759}
+#sessionEditor input[type=checkbox]:checked::after{transform:translateX(20px)}
+#sessionEditor .sxPhotos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:12px 0}
+#sessionEditor .sxPhotos.sxWide{grid-template-columns:repeat(3,minmax(0,1fr));padding-bottom:8px}
+#sessionEditor .sxPhotos>div{position:relative;aspect-ratio:1}
+#sessionEditor .sxThumb,#sessionEditor .sxThumb img{display:block;width:100%;height:100%;border-radius:11px}
+#sessionEditor .sxThumb{position:absolute;inset:0}
+#sessionEditor .sxThumb img{object-fit:cover;background:var(--sx-control)}
+#sessionEditor .sxX{position:absolute;top:5px;right:5px;width:23px;height:23px;background:#fffffff0;border-radius:50%;color:#626268;display:grid;place-items:center}
+#sessionEditor .sxX:before{position:absolute;top:-5px;left:-5px;width:33px;height:33px;content:''}
+#sessionEditor .sxX svg{stroke-width:2.8;width:15px;height:15px}
+#sessionEditor #photoChoice{
+ aspect-ratio:1;height:auto;gap:8px;border-radius:11px;flex-direction:column;background:var(--sx-tint);
+ margin:0;color:var(--sx-blue);font-size:clamp(13px,3.8vw,16px);font-weight:550;cursor:pointer;
+}
+#sessionEditor #photoChoice svg{width:34px;height:34px}
+#sessionEditor #photoChoice input{width:100%;height:100%}
+#sessionEditor .sxNoteRow{display:flex;gap:9px;min-height:44px;align-items:center;padding:9px 0}
+#sessionEditor .sxPhotos+.sxNoteRow{border-top:1px solid var(--sx-line)}
+#sessionEditor .sxNoteRow button{color:#85858a;width:32px;display:grid;place-items:center}
+#sessionEditor .sxNoteRow svg{width:18px;height:18px}
+#sessionEditor .sxNoteRow textarea{max-height:104px;min-height:26px;field-sizing:content;font-size:16px}
+#sessionEditor #photoChoice.sxInline{aspect-ratio:auto;flex:none;background:transparent;flex-direction:row;gap:2px;min-width:32px}
+#sessionEditor #photoChoice.sxInline svg{width:27px;height:28px}
+#sessionEditor .sxHint{color:var(--sx-quiet);font-size:13px;line-height:1.55;display:block;padding:0 0 13px}
+#sessionEditor .sxContext{font-size:15px;color:var(--sx-quiet);text-align:center;overflow-wrap:anywhere;padding:0 0 2px}
+#sessionEditor .sxPad{display:flex;align-items:flex-end;gap:1px;min-height:106px;padding:13px 3px}
+#sessionEditor .sxPad textarea{flex:1;field-sizing:content;max-height:32vh;min-height:80px}
+#sessionEditor .sxPad svg{width:17px;height:17px;color:var(--sx-quiet)}
+#sessionEditor .sxLine.sxLink{min-height:60px;font-size:clamp(14px,3.8vw,17px);padding:5px 0}
+#sessionEditor .sxLine.sxLink>span{font-size:clamp(13px,3.7vw,16px);white-space:nowrap}
+#sessionEditor .sxLink b:last-of-type{white-space:nowrap}
+#sessionEditor .sxLink :is(strong,svg:first-child){color:var(--sx-purple)}
+#sessionEditor .sxLink strong{font-size:18px}
+#sxZoom{max-width:100%;width:100%;margin:auto;padding:0;max-height:98dvh;background:transparent}
+#sxZoom::backdrop{background:#0a0a0aed}
+#sxZoom>img{display:block;width:100%;max-height:96dvh;object-fit:contain}
+#sxZoom button{position:fixed;right:14px;top:max(16px,env(safe-area-inset-top));z-index:3;width:40px;height:40px;color:#fff;background:#0009;border-radius:50%;display:grid;place-items:center}
+#sessionEditor .editBar.sxTimerTitle{grid-template-columns:auto 1fr;gap:12px;min-height:77px}
+#sessionEditor .sxTimerTitle h2 button{gap:5px;color:#030303;font-size:clamp(29px,9vw,39px);font-weight:750;letter-spacing:-.045em;line-height:1.2;padding:0 3px}
+#sessionEditor .sxTimerTitle h2 button svg{width:17px;height:17px;color:#89898f}
+#sessionEditor .sxVenue{display:flex;align-items:center;margin-left:auto;gap:7px;min-width:0;max-width:100%}
+#sessionEditor .sxVenue i{width:10px;height:10px;border-radius:50%;background:#32d49f;flex:none}
+#sessionEditor .sxVenue input{width:auto;max-width:calc(100% - 17px);field-sizing:content;font-size:16px;color:var(--sx-quiet);text-align:right;min-height:38px}
+#sessionEditor .sxClock{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:clamp(76px,21vw,95px);padding:0 3px}
+#sessionEditor .sxClock time{color:#000;font-weight:730;font-size:clamp(35px,12.8vw,54px);letter-spacing:-.025em;line-height:1.22;white-space:nowrap}
+#sessionEditor .sxClock .sxPause{flex:none;width:clamp(47px,14vw,62px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:var(--sx-tint);color:var(--sx-blue)}
+#sessionEditor .sxPause svg{width:29px;height:29px}
+#sessionEditor .sxMetrics{
+ display:grid;grid-template-columns:repeat(3,1fr);align-items:center;text-align:center;border-top:1px solid var(--sx-line);
+ padding:13px 0 14px;margin:0 -3px;color:var(--sx-quiet);font-size:clamp(13px,3.7vw,16px);font-weight:500;
+}
+#sessionEditor .sxMetrics>div+div{border-left:1px solid var(--sx-line)}
+#sessionEditor .sxMetrics strong{display:block;color:#060606;font-size:clamp(24px,7.3vw,32px);letter-spacing:-.035em;line-height:1.2;margin-bottom:3px}
+#sessionEditor .sxMetrics small{color:var(--sx-quiet);font-weight:600;font-size:.68em}
+#sessionEditor .sxPaused{border-top:1px solid var(--sx-line);display:flex}
+#sessionEditor .sxPaused button{flex:1;font-size:15px;min-height:43px;color:var(--sx-blue)}
+#sessionEditor .sxPaused button+button{color:#c74d12}
+#sessionEditor .sxEmpty{color:var(--sx-quiet);font-size:14px;text-align:center;padding:24px 0}
+#sessionEditor[data-stage=timer] .sxGrid{padding:12px 0}
+#sessionEditor .sxQuickType{border-top:1px solid var(--sx-line)}
+#sessionEditor .sxGrid.sxResult{padding-top:0;gap:8px}
+#sessionEditor .sxResult button{min-height:42px;display:flex;align-items:center;gap:7px;font-size:18px;font-weight:620;background:#dceaff;color:#0b0b0d}
+#sessionEditor .sxResult button:first-child{background:var(--sx-blue);color:white}
+#sessionEditor .sxResult button svg{stroke-width:3}
+#sessionEditor .sxLine.sxCompact{min-height:42px;gap:16px}
+#sessionEditor .sxAll{width:100%;font-size:14px;margin:4px 0 -6px}
+#sessionEditor .sxGoal{display:flex;align-items:center;justify-content:space-between;padding:12px 0 8px;white-space:nowrap;gap:3px}
+#sessionEditor .sxGoal span{display:flex;align-items:center;gap:8px;font-size:clamp(17px,4.65vw,21px);font-weight:650}
+#sessionEditor .sxGoal .sxCheck{color:var(--sx-teal);width:28px;height:28px;box-shadow:0 0 0 5px #e2f9f3;margin:0 5px}
+#sessionEditor .sxGoal .sxCheck svg{width:18px;height:18px}
+#sessionEditor .sxGoal span>svg{color:var(--sx-teal)}
+#sessionEditor .sxGoal b{font-size:clamp(15px,4.3vw,20px)}
+#sessionEditor .sxGoal strong{font-size:clamp(24px,7.5vw,34px);line-height:1.1}
+#sessionEditor .sxProgress{padding:5px 0 14px}
+#sessionEditor .sxProgress:before,#sessionEditor .sxProgress i{height:12px;background:var(--sx-control);border-radius:12px;content:"";display:block}
+#sessionEditor .sxProgress i{margin-top:-12px;background:var(--sx-teal)}
+#sessionEditor .sxSummaryGym{margin:15px 4px 12px;font-size:15px;color:var(--sx-quiet)}
+#sessionEditor .sxSummaryGym input{display:block;font-size:clamp(23px,6.4vw,29px);font-weight:700;width:100%;text-overflow:ellipsis;color:#000;margin-bottom:1px}
+#sessionEditor .sxOrange{display:flex;align-items:center;gap:8px;font-size:var(--sx-regular);font-weight:630;color:var(--sx-orange);padding-top:12px}
+#sessionEditor .sxDuration{display:flex;width:100%;align-items:baseline;gap:5px;color:var(--sx-quiet);padding:4px 0 11px;font-size:clamp(15px,4.3vw,19px);font-weight:550}
+#sessionEditor .sxDuration strong{font-size:clamp(28px,8.7vw,39px);font-weight:700;line-height:1.2;color:#000}
+#sessionEditor .sxDuration svg{margin-left:auto;align-self:center;width:17px;height:17px}
+#sessionEditor .sxDist{display:block;width:100%;padding:10px 0}
+#sessionEditor .sxBar{display:grid;align-items:center;gap:9px;grid-template-columns:auto 1fr 2em;color:#55555a;font-size:15px;font-weight:550;min-height:25px;text-align:left}
+#sessionEditor .sxBar>span{min-width:2.3em}
+#sessionEditor .sxBar i{height:13px;background:var(--sx-purple);border-radius:6px}
+#sessionEditor .sxBar b{text-align:right;font-weight:550}
+#sessionEditor .sxLine.sxAddNotes{min-height:44px;font-size:16px}
+@media(max-width:760px){
+ #sessionEditor{
+  width:100%;max-width:540px;border-radius:23px 23px 0 0;
+  height:97vh;height:calc(100dvh - max(env(safe-area-inset-top),12px));max-height:none;
+  scrollbar-width:none;
+ }
+ #sessionEditor .editBar{padding:13px var(--sx-gap) 6px;min-height:63px}
+ #sessionEditor .editFoot{padding-bottom:max(13px,env(safe-area-inset-bottom))}
+}
+@media(min-height:795px) and (max-width:540px){
+ #sessionEditor .sxHeading{margin-top:20px;margin-bottom:11px}
+ #sessionEditor[data-stage=edit] .sxBody{--sx-row:56px}
+ #sessionEditor[data-stage=edit] .sxPhotos{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #sessionEditor .sxLine{font-size:18px}
+ #sessionEditor .sxMetrics{padding-block:17px}
+ #sessionEditor .sxGoal{padding-block:17px 13px}
+ #sessionEditor .sxSummaryGym{margin-block:20px 18px}
+ #sessionEditor .sxDuration{padding-block:7px 15px}
+ #sessionEditor .sxGrid.sxTypes{padding-block:15px;row-gap:12px}
+ #sessionEditor .sxClock{min-height:92px}
+ #sessionEditor .sxPad textarea{min-height:104px}
+ #sessionEditor .sxLink{min-height:64px}
+ #sessionEditor .sxFields .sxLine{font-size:17px}
+ #sessionEditor .sxGradeLabel+.sxGrid{padding-block:15px}
+ #sessionEditor .sxLine.sxGradeLabel{min-height:70px}
+ #sessionEditor .sxCard+.sxCard{margin-top:16px}
+ #sessionEditor .sxShortcuts{padding-block:13px}
+ #sessionEditor .sxLine.sxCompact{min-height:47px}
+ #sessionEditor .sxBar{min-height:28px}
+ #sessionEditor .sxFields .sxLine{min-height:50px}
+ #sessionEditor .sxNoteRow{min-height:49px}
+ #sessionEditor .sxGrid :is(button,.sxMore){min-height:43px}
+}
+@media(max-width:355px),(max-height:720px){
+ #sessionEditor{--sx-in:10px;--sx-head:21px;--sx-row:44px;--sx-action:44px}
+ #sessionEditor .editBar{padding-bottom:1px;min-height:54px}
+ #sessionEditor .sxHeading{min-height:32px;margin-block:9px 5px}
+ #sessionEditor .sxHeading button{min-height:36px}
+ #sessionEditor .sxMetrics{padding-block:10px}
+ #sessionEditor .sxGradeLabel+.sxGrid,#sessionEditor .sxGrid.sxTypes{padding-block:9px}
+ #sessionEditor .sxFields .sxLine{min-height:41px}
+ #sessionEditor .sxLine.sxGradeLabel{min-height:52px}
+ #sessionEditor .sxGrid.sxTypes{gap:5px}
+ #sessionEditor .sxCard+.sxCard{margin-top:10px}
+ #sessionEditor .editFoot{padding-top:10px}
+ #sessionEditor .sxLine.sxLink{gap:5px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #sessionEditor input[type=checkbox]{transition:background-color .18s}
+ #sessionEditor input[type=checkbox]::after{transition:transform .2s var(--move)}
+ #sessionEditor .sxProgress i,#sessionEditor .sxBar i{animation:sxRise .39s var(--move) both;transform-origin:left}
+ #sessionEditor .sxThumb img[src]{animation:appear .2s ease-out}
+ @keyframes sxRise{from{transform:scaleX(.15)}}
+}

@@ -31,7 +31,7 @@ const motion=(()=>{
    reveal(document.getElementById('main'),0,12)
    return
   }
-  const order=['home','circle','learn','me']
+  const order=['home','reports','learn','me']
   const dir=Math.sign(order.indexOf(to)-order.indexOf(from))
   const root=document.documentElement
   root.dataset.flow=dir<0?'back':dir>0?'next':'detail'

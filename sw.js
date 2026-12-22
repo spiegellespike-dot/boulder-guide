@@ -1,23 +1,15 @@
 // Scope all cache names and paths to the GitHub Pages project, including on a shared host.
-const version = '8'
+const version = '9'
 const scope = new URL(self.registration.scope)
 const prefix = 'target-v18:' + scope.pathname + ':'
 const cacheName = prefix + version
 const absolute = path => new URL(path, scope).href
 const home = absolute('index.html')
-const bundles = [
-  'style.css', 'journal.css', 'local.css', 'cloud.css', 'heatmap.css', 'circle.css', 'holds.css', 'motion.css',
-  'holds.js', 'motion.js', 'lessons.js', 'guide.js', 'diagrams.js', 'device.js', 'reconcile.js', 'cloud-config.js', 'cloud.js', 'heatmap.js', 'circle.js', 'journal.js', 'app.js'
-]
-const artwork = [
-  'balance', 'chalk', 'cover', 'flow', 'foot', 'gym', 'hand', 'hip', 'intro',
-  'kit', 'move', 'read', 'roof', 'shoes', 'start', 'warm'
-]
+const bundles = ["style.css","journal.css","local.css","cloud.css","circle.css","holds.css","motion.css","holds.js","motion.js","device.js","reconcile.js","cloud-config.js","cloud.js","circle.js","journal.js","health.js","session.js","app.js","health.css","session.css"]
 const shell = [
   'index.html', 'manifest.webmanifest', 'assets/mark.svg',
   'assets/icon-192.png', 'assets/icon-512.png',
-  ...bundles.map(name => name + '?v=' + version),
-  ...artwork.map(name => 'assets/' + name + '.webp')
+  ...bundles.map(name => name + '?v=' + version)
 ].map(absolute)
 const resources = new Map(shell.map(url => [new URL(url).pathname, url]))
 

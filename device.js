@@ -1,7 +1,7 @@
 // 本机档案按浏览器隔离。云端关联和同步基线与本地打卡一起原子提交。
 const device=(()=>{
  const legacyKey='boulder-guide.sessions.v1', format='boulder-guide.sessions.v2'
- const dbName='boulder-guide.device.v1', profileLimit=10, photoLimit=4
+ const dbName='boulder-guide.device.v1', profileLimit=10, photoLimit=9
  const fresh=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
  let db,active=null,profiles=[],opening,channel,problem='',legacyIssue='',epoch=0,saving=false
  const drafts=new Map(),linkedProfiles=new Map()
@@ -18,7 +18,8 @@ const device=(()=>{
  function cleanRoute(r){
   requireValid(r&&short(r.grade,4)&&/^(未定级|VB|V[0-9]|V1[0-8])$/.test(r.grade)&&
    short(r.style,24)&&r.style.trim()&&short(r.name,60)&&count(r.tries,999)&&typeof r.sent==='boolean')
-  return {grade:r.grade,style:r.style,name:r.name,tries:r.tries,sent:r.sent}
+  requireValid(r.note===undefined||short(r.note,300))
+  return {grade:r.grade,style:r.style,name:r.name,tries:r.tries,sent:r.sent,...(r.note?{note:r.note}:{})}
  }
  function clean(rows){
   requireValid(Array.isArray(rows))
@@ -30,8 +31,12 @@ const device=(()=>{
     Number.isFinite(Date.parse(s.date))&&new Date(s.date).toISOString().slice(0,10)===s.date)
    requireValid(count(s.minutes,1440)&&short(s.gym,60)&&short(s.note,1000)&&Array.isArray(s.routes))
    const photos=s.photos===undefined?[]:s.photos
-   requireValid(Array.isArray(photos)&&photos.length<=photoLimit&&Array.from(photos).every(idOK)&&new Set(photos).size===photos.length,'每次打卡最多保存 4 张不同的照片。')
-   return {id:s.id,date:s.date,minutes:s.minutes,gym:s.gym,note:s.note,routes:Array.from(s.routes,cleanRoute),photos:photos.slice()}
+   requireValid(Array.isArray(photos)&&photos.length<=photoLimit&&Array.from(photos).every(idOK)&&new Set(photos).size===photos.length,'每次打卡最多保存 9 张不同的照片。')
+   requireValid(s.startTime===undefined||short(s.startTime,5)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(s.startTime))
+   const noteRoute=s.noteRoute??s.linked
+   requireValid(noteRoute===undefined||Number.isInteger(noteRoute)&&noteRoute>=0&&noteRoute<s.routes.length)
+   return {id:s.id,date:s.date,minutes:s.minutes,gym:s.gym,note:s.note,routes:Array.from(s.routes,cleanRoute),photos:photos.slice(),
+    ...(s.startTime?{startTime:s.startTime}:{}),...(noteRoute!==undefined?{noteRoute}:{})}
   })
  }
  function validateCloud(rows){
@@ -242,11 +247,15 @@ const device=(()=>{
    throw Error('照片压缩失败，请换一张较小的照片。')
   }finally{canvas.width=canvas.height=1}
  }
+ // A collapsed timer can reattach a draft from this tab without re-encoding.
+ // Only trust JPEG objects produced by our own compression path.
+ const prepared=new WeakSet()
  async function addPhoto(file){
   const session=epoch
   snapshot()
-  const jpeg=await compressPhoto(file)
+  const jpeg=prepared.has(file)?file:await compressPhoto(file)
   requireValid(session===epoch,'档案或编辑状态已变化，请重新选择照片。')
+  prepared.add(jpeg)
   const id=fresh()
   drafts.set(id,jpeg)
   return id
